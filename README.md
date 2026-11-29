@@ -453,6 +453,24 @@ afirmativo.
 `nao_ranqueados.tsv` **não tem coluna `posicao`** de propósito: uma coluna
 vazia convidaria a ordenar aquela tabela como se fosse ranking.
 
+#### Os dois canais saem na mesma linha
+
+A pergunta tem duas metades — que composto tem evidência **medida**, e qual é a
+**previsão** para quem não tem —, então as duas são calculadas e publicadas
+mesmo quando só uma decide a faixa: `pchembl` + `alvo_medido` de um lado,
+`p_afirmativo` + `valor_previsto` + `alvo_previsto` + `zona_dominio` do outro.
+
+Antes, `classificar` retornava na primeira faixa medida que encontrasse, e a
+previsão do composto era descartada em silêncio — `p_afirmativo` saía vazio em
+toda linha de faixa 1.
+
+Isso **não mistura procedência**: as colunas são separadas e nenhum número soma
+medido com previsto; a invariante da etapa 1 é sobre o *valor*, não sobre a
+existência da coluna. E **não muda a ordem**: `valor` e `posicao` vêm do canal
+medido sempre que ele existe, e `faixa.chave` só consulta a zona de domínio nas
+faixas previstas. Os dois alvos saem nomeados em separado porque podem ser
+proteínas diferentes — a medida num alvo e a previsão em outro.
+
 ---
 
 ## O acervo do openFDA

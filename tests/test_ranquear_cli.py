@@ -921,3 +921,35 @@ def test_referencias_inexistentes_falham_em_vez_de_virar_indeterminado(tmp_path)
                    "--ligantes", lig,
                    "--referencias-de-alvo", str(tmp_path / "nao_existe.tsv")])
     assert codigo != 0
+
+
+def test_o_ranking_publica_os_dois_canais_do_mesmo_composto(tmp_path):
+    """As duas analises lado a lado, que e o formato que o produto pede.
+
+    Um composto com evidencia MEDIDA no SERT e PREVISTA no OPRM1 sai numa
+    linha so, com as duas colunas preenchidas e os dois alvos nomeados. Antes
+    desta mudanca `p_afirmativo` saia vazio e a previsao era perdida.
+    """
+    evid = _evidencias(tmp_path, [
+        _ev("ambos", "AAA", pchembl="8.2"),
+        _prev_dom("ambos", "AAA", 0.73)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino)]) == 0
+    linha = _ler(destino / NOME_RANKING)[0]
+    assert linha["faixa"] == "1a"            # a medida continua mandando
+    assert linha["pchembl"] == "8.2"
+    assert linha["valor"] == "8.2"
+    assert linha["p_afirmativo"] == "0.73"   # e a previsao aparece
+    assert linha["valor_previsto"] == "0.73"
+    assert "CHEMBL228" in linha["alvo_medido"]
+    assert "CHEMBL233" in linha["alvo_previsto"]
+
+
+def test_composto_so_com_medida_nao_inventa_previsao(tmp_path):
+    """Ausencia de previsao sai VAZIA, nunca zero: zero afirmaria "inativo"."""
+    evid = _evidencias(tmp_path, [_ev("so_medido", "AAA", pchembl="8.2")])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino)]) == 0
+    linha = _ler(destino / NOME_RANKING)[0]
+    assert linha["p_afirmativo"] == "" and linha["valor_previsto"] == ""
+    assert linha["alvo_previsto"] == ""

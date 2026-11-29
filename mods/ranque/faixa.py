@@ -118,6 +118,20 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
     compartilhar `pref_name`. Sem ele, a zona fica
     `indeterminado` e o ranking nao muda: a ausencia de medida de dominio nao
     pode virar punicao. Ver `dominio.py` para o que foi medido.
+
+    Os DOIS canais saem sempre
+    --------------------------
+    A pergunta tem duas metades -- que composto tem evidencia medida, e qual e
+    a previsao de quem nao tem --, logo os dois canais sao calculados e
+    publicados mesmo quando so um deles decide a faixa. Antes esta funcao
+    retornava na primeira faixa medida que achava, e a previsao do composto era
+    descartada em silencio.
+
+    Isso NAO mistura procedencia: `pchembl` continua recebendo so medida e
+    `p_afirmativo` so previsao, e nenhum numero soma os dois. A invariante da
+    etapa 1 e sobre o VALOR, nao sobre a existencia da coluna. E a ordem nao
+    muda: `valor` e a faixa vem do canal medido quando ele existe, e `chave`
+    so consulta a zona de dominio nas faixas previstas.
     """
     por_faixa = {}
     for faixa, tipo, origens in (("1a", MEDIDO, ORIGENS_DO_USUARIO),
@@ -134,21 +148,24 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
 
     resultado = {"faixa": "3", "valor": None, "alvo": "", "p_afirmativo": "",
                  "pchembl": "", "medida_sem_pchembl": "sim" if sem_pchembl else "",
-                 "zona_dominio": "", "observacao": ""}
+                 "zona_dominio": "", "observacao": "",
+                 "alvo_medido": "", "alvo_previsto": "", "valor_previsto": ""}
 
+    faixa_medida = pchembl = None
     for faixa in ("1a", "1b"):
         pchembl, linha = _melhor(por_faixa[faixa], "pchembl")
         if pchembl is not None:
-            resultado.update(faixa=faixa, valor=pchembl, pchembl=pchembl,
-                             alvo=_nome_do_alvo(linha))
-            return resultado
+            faixa_medida = faixa
+            resultado.update(pchembl=pchembl, alvo_medido=_nome_do_alvo(linha))
+            break
 
+    faixa_prevista = valor_previsto = None
     for faixa in ("2a", "2b"):
         p, linha = _melhor(por_faixa[faixa], "valor")
         if p is None:
             continue
-        valor = p if p_negativo is None else p * (1.0 - p_negativo)
-        nome = _nome_do_alvo(linha)
+        faixa_prevista = faixa
+        valor_previsto = p if p_negativo is None else p * (1.0 - p_negativo)
         # A zona NAO entra no valor: ela desempata depois, em `chave`.
         # Multiplicar o `p` por um fator de confiabilidade exigiria uma
         # constante que o dado nao calibra -- o mesmo motivo pelo qual a
@@ -161,14 +178,22 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
         # e um estado legitimo.
         chave_alvo = ((linha.get("alvo_uniprot") or "").strip()
                       or (linha.get("alvo_chembl_id") or "").strip())
-        resultado.update(faixa=faixa, valor=valor, p_afirmativo=p, alvo=nome,
+        resultado.update(p_afirmativo=p, valor_previsto=valor_previsto,
+                         alvo_previsto=_nome_do_alvo(linha),
                          zona_dominio=(zona_por_alvo or {}).get(
                              chave_alvo, dominio.INDETERMINADO))
+        break
+
+    # A faixa e o valor que ORDENAM: o canal medido manda quando existe.
+    if faixa_medida is not None:
+        resultado.update(faixa=faixa_medida, valor=pchembl,
+                         alvo=resultado["alvo_medido"])
+    elif faixa_prevista is not None:
+        resultado.update(faixa=faixa_prevista, valor=valor_previsto,
+                         alvo=resultado["alvo_previsto"])
         if p_negativo is None:
             resultado["observacao"] = "sem canal negativo"
-        return resultado
-
-    if sem_pchembl:
+    elif sem_pchembl:
         resultado["observacao"] = "so medida nao comparavel"
     return resultado
 

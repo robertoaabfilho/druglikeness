@@ -9,18 +9,34 @@ escritor, nao do nome da coluna, por isso nenhum nome aqui comeca com ele.
 
 COLUNAS_RANKING = [
     "posicao", "ligante", "ligante_inchikey_parental", "faixa", "valor",
-    "alvo", "p_afirmativo", "pchembl", "p_negativo", "alvo_negativo",
+    "alvo", "alvo_medido", "pchembl", "alvo_previsto", "p_afirmativo",
+    "valor_previsto", "p_negativo", "alvo_negativo",
     "medida_sem_pchembl", "zona_dominio", "portao_aprovado",
     "portao_motivos", "observacao", "procedencia",
 ]
-# `p_afirmativo` e `pchembl` saem SEPARADAS, e so uma delas e preenchida: a
-# faixa 1 ordena por pchembl (medido) e a faixa 2 por probabilidade
-# (previsto). Uma coluna "valor_bruto" unica poria as duas grandezas no mesmo
-# lugar, que e exatamente o que a etapa 1 proibe.
+# `p_afirmativo` e `pchembl` saem SEPARADAS, e cada uma recebe so a propria
+# procedencia: `pchembl` so medida, `p_afirmativo` so previsao. Uma coluna
+# "valor_bruto" unica poria as duas grandezas no mesmo lugar, que e exatamente
+# o que a etapa 1 proibe.
+#
+# As DUAS podem estar preenchidas na mesma linha, e e de proposito: a pergunta
+# tem duas metades (o que se mede e o que se preve para quem nao se mede), e o
+# produto pede as duas analises lado a lado. Isso nao mistura procedencia --
+# colunas separadas com grandezas separadas --, e nao muda a ordem: `valor` e
+# `posicao` vem do canal medido sempre que ele existe, e a faixa diz qual
+# canal decidiu. Ordenar a tabela por `p_afirmativo` atravessaria as faixas, e
+# e por isso que `valor` existe como coluna propria.
+#
+# `alvo_medido` e `alvo_previsto` saem separados porque podem ser alvos
+# DIFERENTES -- a medida pode estar num alvo e a previsao noutro --, e um
+# escore sem o alvo responsavel nao e auditavel. `alvo` repete o que decidiu a
+# faixa, para quem le so uma coluna.
 #
 # `zona_dominio` sai porque ela MUDA A ORDEM dentro da faixa prevista: sem a
 # coluna, duas linhas vizinhas com `p_afirmativo` em ordem invertida
-# pareceriam defeito. Vazia na faixa medida, que nao olha o dominio.
+# pareceriam defeito. Ela qualifica a PREVISAO, logo sai sempre que houver
+# previsao publicada -- inclusive em linha de faixa medida, onde nao mexe na
+# ordem (`faixa.chave` so a consulta nas faixas previstas).
 
 COLUNAS_NAO_RANQUEADOS = [
     "ligante", "ligante_inchikey_parental", "motivo", "faixa",

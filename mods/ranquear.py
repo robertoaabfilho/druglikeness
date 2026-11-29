@@ -784,7 +784,10 @@ def main(argv=None) -> int:
                     "faixa": resultado["faixa"],
                     "valor": _texto(resultado["valor"]),
                     "alvo": resultado["alvo"],
+                    "alvo_medido": resultado["alvo_medido"],
+                    "alvo_previsto": resultado["alvo_previsto"],
                     "p_afirmativo": _texto(resultado["p_afirmativo"]),
+                    "valor_previsto": _texto(resultado["valor_previsto"]),
                     "pchembl": _texto(resultado["pchembl"]),
                     "p_negativo": (INDETERMINADO if p_negativo is None
                                    else _texto(p_negativo)),
