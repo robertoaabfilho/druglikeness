@@ -9,6 +9,7 @@ escritor, nao do nome da coluna, por isso nenhum nome aqui comeca com ele.
 
 COLUNAS_RANKING = [
     "posicao", "ligante", "smiles", "ligante_inchikey_parental",
+    "ligante_natureza",
     "alvo_uniprot", "alvo_pdb", "alvo", "alvo_procedencia",
     "faixa", "valor",
     "veredito", "veredito_motivo",
@@ -24,6 +25,27 @@ COLUNAS_RANKING = [
     "portao_aprovado",
     "portao_motivos", "observacao", "procedencia",
 ]
+# `ligante_natureza` diz se o composto e produto natural, e existe porque o
+# pipeline nao sabia: a lista e do USUARIO e pode ser toda natural, toda
+# sintetica ou mista. O projeto ja errou duas vezes por supor o acervo inteiro
+# natural -- o enquadramento de "produto natural age em uM" era espinha de
+# afirmacoes que nao se sustentaram --, e supor pelo acervo e o que a coluna
+# substitui por perguntar por composto.
+#
+# Os tokens nao fingem: `natural` e `nao_natural` sao afirmacoes do ChEMBL,
+# `indeterminado_no_chembl` e molecula presente com flag nao decidida, e
+# `fora_do_chembl` e InChIKey que o ChEMBL nao tem -- ausencia de RESPOSTA, nao
+# resposta negativa. Celula vazia e "nunca consultado" (fase 3 sem
+# `--natureza`). Um token so para os quatro estados colapsaria justamente o
+# caso do acervo natural, que cai em grande parte fora do ChEMBL.
+#
+# Ela e propriedade do LIGANTE, nao de um canal: sai na linha haja ou nao
+# evidencia, que e o caso da maioria dos compostos. E NAO entra na ordem nem no
+# veredito -- primeiro a coluna, e so depois de medir e que ela poderia pesar.
+# Fazer "natural" valer na ordem por si seria repetir o erro que o controle do
+# projeto ja refutou, onde os dois QED mais altos eram compostos que CAUSAM a
+# condicao.
+#
 # Cada canal leva o PROPRIO UniProt e a PROPRIA procedencia, porque a medida
 # pode estar num alvo e a previsao noutro -- na morfina, medida no OPRM1
 # (P35372, da lista) e previsao no SERT (P31645, vindo da doenca). Com um bloco

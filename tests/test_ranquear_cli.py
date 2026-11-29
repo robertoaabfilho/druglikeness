@@ -1318,3 +1318,114 @@ def test_referencia_sem_pchembl_nomeia_o_vizinho_sem_a_forca(tmp_path):
     linha = _ler(destino / NOME_LISTA)[0]
     assert linha["similar_mais_proximo"].startswith("CHEMBL_M")
     assert linha["similar_pchembl"] == ""
+
+
+# --------------------------------------------------------------------------
+# `ligante_natureza`: natural ou sintetico, por composto
+# --------------------------------------------------------------------------
+def _cache_natureza(tmp_path, linhas):
+    from mods.evidencias import natureza as mod_nat
+    caminho = tmp_path / "natureza_por_inchikey.tsv"
+    mod_nat.escrever_cache(
+        caminho, {k: {"natureza": v, "chembl_id": "CHEMBL1",
+                      "consultado_em": "2026-11-29"}
+                  for k, v in linhas.items()})
+    return str(caminho)
+
+
+def test_a_natureza_do_ligante_sai_na_lista(tmp_path):
+    """A lista e do usuario e pode ser natural, sintetica ou mista: a coluna
+    responde por COMPOSTO em vez de supor pelo acervo."""
+    from mods.evidencias import natureza as mod_nat
+    evid = _evidencias(tmp_path, [_ev("morfina", "A" * 27, pchembl="8.9"),
+                                  _ev("gefitinibe", "B" * 27, pchembl="7.0")])
+    cache = _cache_natureza(tmp_path, {"A" * 27: mod_nat.NATURAL,
+                                       "B" * 27: mod_nat.NAO_NATURAL})
+    lig = _ligantes_dom(tmp_path, [("morfina", "A" * 27, _MORFINA),
+                                   ("gefitinibe", "B" * 27, _CAFEINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--natureza", cache, "--ligantes", lig,
+                 "--sem-canal-negativo"]) == 0
+    por_nome = {l["ligante"]: l for l in _ler(destino / NOME_LISTA)}
+    assert por_nome["morfina"]["ligante_natureza"] == mod_nat.NATURAL
+    assert por_nome["gefitinibe"]["ligante_natureza"] == mod_nat.NAO_NATURAL
+
+
+def test_fora_do_chembl_nao_vira_sintetico(tmp_path):
+    """Ausencia de resposta nao e resposta negativa -- e o acervo natural de
+    COCONUT/LOTUS cai quase todo nesse caso."""
+    from mods.evidencias import natureza as mod_nat
+    evid = _evidencias(tmp_path, [_ev("desconhecido", "A" * 27)])
+    cache = _cache_natureza(tmp_path, {"A" * 27: mod_nat.FORA_DO_CHEMBL})
+    lig = _ligantes_dom(tmp_path, [("desconhecido", "A" * 27, _MORFINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--natureza", cache, "--ligantes", lig,
+                 "--sem-canal-negativo"]) == 0
+    assert _ler(destino / NOME_LISTA)[0]["ligante_natureza"] == \
+        mod_nat.FORA_DO_CHEMBL
+
+
+def test_composto_sem_evidencia_tambem_leva_a_natureza(tmp_path):
+    """A natureza e propriedade do LIGANTE, nao do canal: ela nao pode
+    depender de haver evidencia, que e justamente o caso da maioria."""
+    from mods.evidencias import natureza as mod_nat
+    evid = _evidencias(tmp_path, [_ev("morfina", "A" * 27, pchembl="8.9")])
+    cache = _cache_natureza(tmp_path, {"A" * 27: mod_nat.NATURAL,
+                                       "C" * 27: mod_nat.NATURAL})
+    lig = _ligantes_dom(tmp_path, [("morfina", "A" * 27, _MORFINA),
+                                   ("sem_evidencia", "C" * 27, _CAFEINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--natureza", cache, "--ligantes", lig,
+                 "--sem-canal-negativo"]) == 0
+    por_nome = {l["ligante"]: l for l in _ler(destino / NOME_LISTA)}
+    assert por_nome["sem_evidencia"]["faixa"] == "3"
+    assert por_nome["sem_evidencia"]["ligante_natureza"] == mod_nat.NATURAL
+
+
+def test_composto_fora_do_cache_sai_vazio(tmp_path):
+    """Chave ausente do cache e "nunca perguntado", e celula vazia e como isso
+    se declara. Afirmar um token ali seria inventar resposta."""
+    from mods.evidencias import natureza as mod_nat
+    evid = _evidencias(tmp_path, [_ev("morfina", "A" * 27),
+                                  _ev("nao_perguntado", "B" * 27)])
+    cache = _cache_natureza(tmp_path, {"A" * 27: mod_nat.NATURAL})
+    lig = _ligantes_dom(tmp_path, [("morfina", "A" * 27, _MORFINA),
+                                   ("nao_perguntado", "B" * 27, _CAFEINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--natureza", cache, "--ligantes", lig,
+                 "--sem-canal-negativo"]) == 0
+    por_nome = {l["ligante"]: l for l in _ler(destino / NOME_LISTA)}
+    assert por_nome["nao_perguntado"]["ligante_natureza"] == ""
+
+
+def test_sem_natureza_a_coluna_existe_vazia(tmp_path):
+    """O cabecalho da saida nao muda conforme o argumento."""
+    evid = _evidencias(tmp_path, [_ev("morfina", "A" * 27)])
+    lig = _ligantes_dom(tmp_path, [("morfina", "A" * 27, _MORFINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--ligantes", lig, "--sem-canal-negativo"]) == 0
+    assert _ler(destino / NOME_LISTA)[0]["ligante_natureza"] == ""
+
+
+def test_a_natureza_entra_na_repeticao(tmp_path):
+    """Trocar o cache muda a coluna, logo muda a saida: sem o MD5 a repeticao
+    aceitaria outro cache e publicaria outra tabela como se fosse a mesma."""
+    import json
+
+    from mods import ranquear
+    from mods.evidencias import natureza as mod_nat
+    evid = _evidencias(tmp_path, [_ev("morfina", "A" * 27, pchembl="8.9")])
+    cache = _cache_natureza(tmp_path, {"A" * 27: mod_nat.NATURAL})
+    lig = _ligantes_dom(tmp_path, [("morfina", "A" * 27, _MORFINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--natureza", cache, "--ligantes", lig,
+                 "--sem-canal-negativo"]) == 0
+    m = json.loads((destino / NOME_MANIFESTO).read_text(encoding="utf-8"))
+    assert m["versoes"]["natureza_md5"]
+    assert "natureza_md5" in ranquear.VERSOES_DA_REPETICAO

@@ -52,6 +52,7 @@ from mods.evidencias.manifesto import (hashes_de_entrada_ausentes,
 from mods.evidencias.esquema import TIPO_PREDITO
 from mods.evidencias.resumo import MINIMO_TREINO
 from mods.portao.esquema import EscritorTSV, ler_tsv
+from mods.evidencias import natureza as mod_natureza
 from mods.evidencias import pdb as mod_pdb
 from mods.ranque import dominio, esquema, negativo
 from mods.ranque.faixa import (ORIGENS_DO_USUARIO, chave, classificar,
@@ -77,7 +78,7 @@ NOME_MANIFESTO_REPETICAO = "manifesto_repeticao.json"
 # a etapa 2 nao conhece.
 VERSOES_DA_REPETICAO = ("rdkit", "torch", "pp4ckd_md5", "rotulos_md5",
                         "evidencias_md5", "portao_md5", "alvos_md5", "pdb_md5",
-                        "ligantes_md5")
+                        "natureza_md5", "ligantes_md5")
 # `rotulos_md5` entra porque o `target_labels.tsv` decide organismo, `n_ativos`
 # e `pref_name` -- a mascara do canal negativo inteira. Sem ele, repetir com
 # outro espaco de alvos era ACEITO e publicava outro escore como se fosse o
@@ -95,6 +96,7 @@ ENTRADAS_HASHEADAS = ("evidencias_md5",)
 # parametro registrado, nao o da flag.
 CONDICIONAIS = (("portao", "portao_md5"), ("alvos", "alvos_md5"),
                 ("pdb", "pdb_md5"),
+                ("natureza", "natureza_md5"),
                 ("canal_negativo", "pp4ckd_md5"),
                 ("canal_negativo", "rotulos_md5"),
                 ("canal_negativo", "ligantes_md5"))
@@ -136,6 +138,11 @@ def analisar(argv=None):
                          "'aprovado' por omissao")
     ap.add_argument("--alvos", metavar="TSV",
                     help="alvos_enriquecidos.tsv da etapa 1")
+    ap.add_argument("--natureza", metavar="TSV",
+                    help="cache InChIKey->natural/nao natural de "
+                         "`mods/coletar_natureza.py`. Sem isto a coluna "
+                         "ligante_natureza sai vazia -- esta fase nao "
+                         "consulta servico nenhum")
     ap.add_argument("--pdb", metavar="TSV",
                     help="cache UniProt->PDB de `mods/coletar_pdb.py`. Sem "
                          "isto a coluna alvo_pdb sai vazia -- esta fase nao "
@@ -252,7 +259,8 @@ def _validar(args) -> str | None:
                             ("--manifesto-etapa1", args.manifesto_etapa1),
                             ("--manifesto", args.manifesto),
                             ("--alvos", args.alvos),
-                            ("--pdb", args.pdb)):
+                            ("--pdb", args.pdb),
+                            ("--natureza", args.natureza)):
         if caminho and not Path(caminho).is_file():
             return f"{rotulo}: arquivo nao encontrado: {caminho}"
     destino = Path(args.saida)
@@ -270,6 +278,7 @@ def _validar(args) -> str | None:
                             ("--portao", args.portao),
                             ("--alvos", args.alvos),
                             ("--pdb", args.pdb),
+                            ("--natureza", args.natureza),
                             ("--ligantes", args.ligantes),
                             ("--manifesto-etapa1", args.manifesto_etapa1),
                             ("--manifesto", args.manifesto)):
@@ -355,6 +364,7 @@ def _parametros(args, canal_negativo, dispositivo) -> dict:
          "dispositivo": dispositivo,
          "alvos": bool(args.alvos),
          "pdb": bool(args.pdb),
+         "natureza": bool(args.natureza),
          "minimo_treino": args.minimo_treino,
          "lote": args.lote,
          "limite": args.limite,
@@ -721,6 +731,7 @@ def main(argv=None) -> int:
         "portao_md5": procedencia.md5_ou_none(args.portao),
         "alvos_md5": procedencia.md5_ou_none(args.alvos),
         "pdb_md5": procedencia.md5_ou_none(args.pdb),
+        "natureza_md5": procedencia.md5_ou_none(args.natureza),
         "ligantes_md5": procedencia.md5_ou_none(args.ligantes),
         "rotulos_md5": procedencia.md5_ou_none(args.rotulos),
         "pp4ckd_md5": procedencia.md5_ou_none(args.checkpoint),
@@ -836,6 +847,12 @@ def main(argv=None) -> int:
         pdb_por_uniprot = {k: v["pdb"] for k, v in
                            mod_pdb.ler_cache(args.pdb).items()} if args.pdb \
             else {}
+        # Mesma regra para a natureza do ligante: cache em disco, zero rede.
+        # Chave AUSENTE do mapa sai como celula vazia ("nunca perguntado"), e
+        # nao como `nao_natural` -- ver `mods/evidencias/natureza.py`.
+        natureza_por_chave = {k: v["natureza"] for k, v in
+                              mod_natureza.ler_cache(args.natureza).items()} \
+            if args.natureza else {}
     except (OSError, ValueError) as e:
         print(f"[ERRO] {e}", file=sys.stderr)
         return SAIDA_ERRO
@@ -929,6 +946,11 @@ def main(argv=None) -> int:
                     "posicao": posicao, "ligante": nome,
                     "smiles": smiles_por_inchikey.get(inchikey, ""),
                     "ligante_inchikey_parental": inchikey,
+                    # Propriedade do LIGANTE, nao de um canal: ela sai na
+                    # linha haja ou nao evidencia, que e o caso da maioria
+                    # dos compostos. Nao entra na ordem nem no veredito --
+                    # primeiro a coluna, medir depois.
+                    "ligante_natureza": natureza_por_chave.get(inchikey, ""),
                     "alvo_uniprot": resultado["alvo_uniprot"],
                     # O PDB descreve o alvo que DECIDIU a faixa, como
                     # `alvo_uniprot` e `alvo_procedencia`: ele e derivado do

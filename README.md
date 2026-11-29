@@ -631,6 +631,70 @@ medida sem `pchembl` comparável, porque ela **foi** um ensaio; o que ela não f
 Nada disso entra no valor: um ensaio de 2021 e um de 1992 ordenam igual, e um
 peso de recência exigiria uma constante que o dado não calibra. Quem lê decide.
 
+#### `ligante_natureza`: natural ou sintético, por composto
+
+A lista de ligantes é **do usuário** e pode ser toda natural, toda sintética ou
+mista. O pipeline não sabia disso, e o projeto já errou duas vezes por supor o
+acervo inteiro natural — o enquadramento de "produto natural age em µM" era
+espinha de afirmações que não se sustentaram. A coluna pergunta por composto em
+vez de supor pelo acervo.
+
+A fonte é a flag **curada** do ChEMBL (`natural_product`), por join de InChIKey.
+A fonte que parecia óbvia era a ocorrência em organismo do LOTUS/Wikidata
+(`found in taxon`), e ela foi medida e descartada em 2026-11-29:
+
+| composto | taxons no LOTUS | o que é |
+|---|---|---|
+| cafeína | 72 | natural |
+| nicotina | 90 | natural |
+| gefitinibe | 2 (*Streptomyces*) | **sintético puro** |
+| aspirina | 1 (*liquorice*) | **sintético** |
+
+Rotular por "tem táxon" marcaria sintético como natural, e cortar no número de
+táxons exigiria uma constante que o dado não calibra — 1 e 2 estão errados, 72 e
+90 certos, e nada diz que 3 é a fronteira. A flag do ChEMBL diz 0 para o
+gefitinibe.
+
+O preço é a cobertura: acervo vindo de COCONUT/LOTUS cai em grande parte fora do
+ChEMBL. Esse caso tem **token próprio** e não é confundido com sintético:
+
+| token | o que afirma |
+|---|---|
+| `natural` | o ChEMBL afirma que é produto natural |
+| `nao_natural` | o ChEMBL tem a molécula e **não** a marca |
+| `indeterminado_no_chembl` | molécula presente, flag não decidida |
+| `fora_do_chembl` | InChIKey que o ChEMBL não tem — ausência de **resposta** |
+| *(vazio)* | nunca consultado (fase 3 sem `--natureza`) |
+
+Um token só para os quatro estados colapsaria justamente o caso do acervo
+natural. O manifesto da coleta conta **por token**, para que um acervo que sai
+inteiro `fora_do_chembl` se declare em vez de parecer sintético.
+
+A coluna é propriedade do **ligante**, não de um canal: sai na linha haja ou não
+evidência, que é o caso da maioria. E **não entra na ordem nem no veredito** —
+primeiro a coluna, medir depois. Fazer "natural" pesar por si repetiria o erro
+que o controle do projeto já refutou, onde os dois QED mais altos eram compostos
+que *causam* a condição.
+
+A coleta é separada e é a única peça do caminho que toca a rede, pelo mesmo
+motivo de `alvo_pdb`:
+
+```bash
+python -m mods.coletar_natureza --entrada saida/ligantes.tsv \
+    --cache dados/natureza_por_inchikey.tsv
+python -m mods.ranquear ... --natureza dados/natureza_por_inchikey.tsv
+```
+
+Falha de rede num composto **não** entra no cache: gravar `nao_natural` sobre
+composto que não foi lido afirmaria o que ninguém disse. Linha presente com
+qualquer token é resposta; chave ausente do arquivo é "nunca perguntado".
+Trocar o cache muda a coluna, logo `natureza_md5` entra nas chaves da repetição.
+
+Defesa contra filtro ignorado: a resposta é conferida pelo InChIKey que ela
+devolve. Se o ChEMBL entregasse a página inteira em vez da molécula filtrada, o
+rótulo sairia errado em silêncio — com a conferência, vira `fora_do_chembl`, que
+o manifesto conta.
+
 #### `veredito`: o que a linha autoriza
 
 Token discreto, nunca escore — um escore exigiria constantes que o dado não
