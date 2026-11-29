@@ -1168,3 +1168,148 @@ sendo ativo de outro alvo e modelo anterior aos ativos de teste.
 Arquivos: `coletar_painel.py`, `chemberta_painel.py`,
 `precisao_eixo_combinado.py`, `resultado_chemberta_dominio.tsv`,
 `resultado_precisao_combinada.tsv`.
+
+# Adendo 10: o ConPLex fica acima do azar, e ainda assim não entra
+
+A pergunta era se existe outro modelo aberto que melhore o ranqueamento. O
+Adendo 1 já tinha medido que o modelo oficial do ChEMBL caiu no azar neste
+corpus não por ser inferior, mas porque o **limiar de rótulo** do treino dele
+(quinase ≤ 30 nM) exclui a faixa de µM em que produto natural age. A classe que
+compraria capacidade nova é portanto a de modelo **condicionado em sequência**,
+que não tem painel fixo — e o ConPLex é a instância concreta: MIT, checkpoint
+publicado, validação experimental no artigo.
+
+O ConPLex tem o mesmo regime de limiar. O artigo (PNAS,
+[10.1073/pnas.2220778120](https://doi.org/10.1073/pnas.2220778120), obtido via
+PubMed) define positivo como *"we treat pairs with K_D < 30 as positive DTIs"* —
+30 nM. Logo a arquitetura é a certa e o rótulo é o mesmo que já falhou. Este
+adendo é a medição barata que decidiria se vale re-treinar com limiar de µM.
+
+## Como foi medido
+
+Desenho idêntico ao do Adendo 9, para ser comparável: ativos do ChEMBL com
+`pchembl >= 6` em ensaio B ou F, ano = primeiro documento; **teste** = primeiro
+documento ≥ 2022; decoys = ativos de OUTROS alvos (*actives-as-decoys*, Chen
+2019), 8.000 por alvo, excluindo os que são ativos no alvo em questão. O
+comparador é o `p` do `chembl_28_multitask.onnx`, o escore de produção.
+
+**303 alvos** com acesso UniProt único e sequência, **68.824 ativos de teste**.
+Os 9 alvos declarados pelo usuário foram recoletados com `document_year`, que o
+cache antigo não tinha, para entrarem na mesma medição sem segundo critério.
+
+A inferência é uma **réplica exata** do checkpoint, não o pacote instalado: o
+`ConPLex_v1_BindingDB.pt` tem quatro tensores (duas camadas lineares), e
+`architectures.py` fixa `SimpleCoembeddingNoSigmoid = SimpleCoembedding`, com
+ReLU e cosseno. Logo
+
+    escore(d, t) = cos( ReLU(W_d · morgan2048(d) + b_d),
+                        ReLU(W_t · protbert(t)   + b_t) )
+
+Reimplementar evita a árvore de dependências sem mudar uma operação. A réplica
+foi validada por comportamento: num fragmento de ABL1, dasatinibe 0,590 e
+imatinibe 0,356 — os dois inibidores reais, na ordem certa de potência — contra
+aspirina 0,000 e cafeína 0,044; na insulina todos ~0. A AUROC de postos médios
+confere com o `sklearn` a 1e-9 inclusive com empate massivo em zero, que o ReLU
+produz (36,9% dos pares), e o Wilcoxon exato confere com o `scipy`.
+
+## O resultado, em três números que discordam
+
+**1. Acima do azar, e com folga.** AUROC média **0,5994**, mediana 0,5674, acima
+de 0,5 em **210 de 303 alvos**, p = 1,5e-11 no teste de sinais entre alvos. O
+portão que eu havia declarado — "se ficar acima do azar apesar do limiar errado,
+o re-treino está justificado" — **passa**.
+
+**2. Perde do que já está em produção.** Nos 299 alvos do painel de 616, nas
+MESMAS linhas: AUROC média **0,6018 contra 0,6720** do `p`. Pior em 193 de 299
+alvos (p = 5,5e-07); Wilcoxon pareado p = 1,5e-08. No topo, que é o que o
+ranqueamento entrega, a diferença é maior: prec@5 **0,1251 contra 0,2247**,
+prec@20 0,1221 contra 0,2104.
+
+**3. Onde ele seria a única opção, fica abaixo do azar.** Quatro dos 303 alvos
+estão fora do painel de 616 — e são exatamente os quatro alvos-canal pobres do
+usuário. O ConPLex não fica acima do azar em nenhum:
+
+| alvo | nome | resíduos | ativos | AUROC | z | p |
+|---|---|---|---|---|---|---|
+| CHEMBL1919 | α2δ-1 (CACNA2D1) | 1103 (trunc.) | 40 | **0,3308** | −3,70 | 2,2e-04 |
+| CHEMBL2015 | NMDA1 (GRIN1) | 938 | 46 | **0,3887** | −2,61 | 0,0091 |
+| CHEMBL4794 | TRPV1 | 839 | 149 | 0,4626 | −1,57 | 0,117 |
+| CHEMBL1904 | NMDA2B (GRIN2B) | 1484 (trunc.) | 147 | 0,4832 | −0,70 | 0,484 |
+
+Dois significativamente **abaixo** do azar, dois indistinguíveis dele, nenhum
+acima. O `z` usa o erro padrão da AUROC sob a nula, `sqrt((n1+n0+1)/(12·n1·n0))`.
+
+Nav1.1 (CHEMBL1845) e α2δ-2 (CHEMBL3896) não entraram: têm 1 e 0 ativos
+pós-2022, contra o mínimo de 10. Isso estava previsto antes de medir, e é o
+mesmo motivo pelo qual qualquer eixo novo é difícil de validar nesses dois.
+
+## Como zona de desempate, piora — igual ao ChemBERTa
+
+Somada à zona do ECFP4 do mesmo jeito que `mods/ranque/dominio.py` faz hoje
+(promove quem qualquer um dos eixos considere dentro do domínio), a zona do
+ConPLex **piora** o topo: prec@20 0,2127 contra 0,2164, melhorando em 1 alvo e
+piorando em 19 (p = 4,0e-05); em prec@50, 2 contra 46 (p = 8,4e-12). É o mesmo
+desenho e o mesmo veredito do Adendo 9, por um motivo idêntico: resgatar ativo
+fora da zona promove decoy junto.
+
+## Por que o portão passa e a decisão ainda é não
+
+O sinal acima do azar está concentrado **onde o pipeline já tem modelo melhor**,
+e ausente **exatamente onde a cobertura era o argumento**. Re-treinar com limiar
+de µM conserta o rótulo, mas a falha nos quatro alvos descobertos não é de
+rótulo: os ativos lá têm `pchembl >= 6` como em todo lugar, e o modelo os ordena
+*abaixo* de decoys. É um problema de representação da proteína, não do ligante.
+
+Duas coisas sustentam isso. Primeira, o ConPLex **trunca a proteína em 1022
+resíduos** — e isso não é limite do ProtBert, cujo `max_position_embeddings` é
+40000, mas escolha do código. Atinge 42 dos 303 alvos, e entre eles Nav1.1 (2009
+aa), NMDA2B (1484), α2δ-2 (1150) e α2δ-1 (1103). Nos truncados a AUROC cai para
+0,5848, acima do azar em 27 de 42 (p = 0,088); nos não truncados 0,6017, 183 de
+261 (p = 6,8e-11). Segunda, o encoder de ligante é o **fingerprint de Morgan** —
+a mesma família de ECFP já no pipeline. Não há eixo químico novo entrando.
+
+Os melhores alvos reforçam a leitura: protease do HIV-1 0,985, adenosina A1
+0,967, VEGFR-2 0,965 — os alvos mais representados no BindingDB. Consistente com
+familiaridade de treino, não com generalização.
+
+## Uma hipótese testada e parcialmente refutada
+
+Ficar abaixo do azar é anticorrelação, não ignorância. A hipótese era que os
+ativos desses canais caem fora do espaço químico do BindingDB e os decoys
+drug-like parecem mais "ligante" ao modelo. Medido: para **NMDA1** a hipótese
+vale — mediana de MW 318 e logP 1,47 contra 443 e 3,83 dos decoys. Para
+**α2δ-1**, o pior caso, ela **não vale**: MW 444 contra 443, 32 átomos pesados
+contra 32, logP 4,18 contra 3,83. O mecanismo, portanto, não está estabelecido,
+e esta é uma hipótese registrada, não um resultado.
+
+## Veredito
+
+**O ConPLex não entra, e o re-treino não se justifica por esta medição.** Não
+porque ficou no azar — ele não ficou — mas porque o lugar onde ele fica acima do
+azar é o lugar onde o pipeline já vai melhor, e o lugar que motivava a troca é o
+único em que ele não funciona.
+
+Correção de um argumento meu que estava errado: eu havia listado `CHEMBL360`
+(*M. tuberculosis*, base do canal negativo) como cobertura que um modelo de
+sequência compraria. Está errado — verificado na API, `target_type: ORGANISM`
+com **zero** componentes proteicos. É fenótipo de célula inteira, não tem
+sequência, e nenhum modelo condicionado em sequência pode pontuá-lo.
+
+## Limites desta medição
+
+* Dois vieses, os dois **a favor** do ConPLex, e por isso o negativo é
+  conclusivo e um positivo limítrofe não seria: o ConPLex v1 foi treinado em
+  BindingDB, que espelha boa parte do ChEMBL, e ativo de documento ≥ 2022 reduz
+  mas não elimina a sobreposição; e os ativos aqui são ≤ 1 µM, mais favoráveis
+  que o corpus real de produto natural.
+* O checkpoint é o publicado, com o limiar de 30 nM. Esta medição **não** mede um
+  ConPLex re-treinado com limiar de µM — ela mede se valia a pena tentar.
+* Dos 323 alvos nos caches, 1 saiu por não ter sequência recuperável no
+  UniProt (`Q7ZJM1`), deixando 322; desses, 19 saíram por terem menos de 10
+  ativos pós-2022, deixando os 303 medidos.
+* `prec@k` usa decoy que é ativo de outro alvo, como no Adendo 9; o valor
+  absoluto não é comparável ao do Adendo 6.
+
+Arquivos: `conplex_nucleo.py` (réplica da inferência), `conplex_painel.py`,
+`analisar_conplex.py`, `resolver_uniprot.py`, `buscar_sequencias.py`,
+`coletar_usuario.py`, `resultado_conplex.tsv`.
