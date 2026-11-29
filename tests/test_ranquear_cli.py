@@ -7,7 +7,8 @@ Nenhum teste usa rede nem exige checkpoint ou `target_labels.tsv` reais.
 from pathlib import Path
 
 from mods.portao.esquema import ler_tsv
-from mods.ranquear import (NOME_MANIFESTO, NOME_NAO_RANQUEADOS, NOME_RANKING,
+from mods.ranquear import (NOME_LISTA, NOME_MANIFESTO, NOME_NAO_RANQUEADOS,
+                           NOME_RANKING,
                            main)
 
 COLUNAS_EVID = ["ligante", "ligante_inchikey_parental", "ligante_chembl_id",
@@ -54,10 +55,10 @@ def _saida(tmp_path):
 
 
 # --------------------------------------------------------------------------
-# As tres saidas e a ordem
+# As quatro saidas e a ordem
 # --------------------------------------------------------------------------
 
-def test_ordena_por_faixa_e_publica_as_tres_saidas(tmp_path):
+def test_ordena_por_faixa_e_publica_as_quatro_saidas(tmp_path):
     evid = _evidencias(tmp_path, [
         _ev("previsto_enriq", "K" * 27, origem_alvo="reactome",
             tipo_evidencia="predito", valor="0.99", pchembl=""),
@@ -69,11 +70,18 @@ def test_ordena_por_faixa_e_publica_as_tres_saidas(tmp_path):
     destino = _saida(tmp_path)
     assert main(["--evidencias", evid, "--saida", str(destino),
                  "--sem-canal-negativo"]) == 0
+    # Quatro, e nao tres: `lista.tsv` entrou como o PRODUTO -- todos os
+    # compostos numa tabela so. As outras tres continuam com o contrato de
+    # antes, e esta igualdade exata e o que impede uma quinta saida de
+    # aparecer sem ninguem decidir.
     assert {p.name for p in destino.iterdir()} == {
-        NOME_RANKING, NOME_NAO_RANQUEADOS, NOME_MANIFESTO}
-    assert [l["ligante"] for l in _ler(destino / NOME_RANKING)] == [
-        "medido_usuario", "medido_enriq", "previsto_usuario",
-        "previsto_enriq"]
+        NOME_RANKING, NOME_LISTA, NOME_NAO_RANQUEADOS, NOME_MANIFESTO}
+    esperada = ["medido_usuario", "medido_enriq", "previsto_usuario",
+                "previsto_enriq"]
+    assert [l["ligante"] for l in _ler(destino / NOME_RANKING)] == esperada
+    # Sem composto sem evidencia, a lista completa e o ranking coincidem --
+    # a mesma ordem, pela mesma chave.
+    assert [l["ligante"] for l in _ler(destino / NOME_LISTA)] == esperada
 
 
 def test_a_posicao_comeca_em_1_e_nao_tem_buraco(tmp_path):
@@ -1015,3 +1023,83 @@ def test_o_veredito_previsto_sai_com_a_zona_medida(tmp_path):
     assert linha["zona_dominio"] == "analogo"
     assert linha["veredito"] == "previsto_confiavel"
     assert "analogo" in linha["veredito_motivo"]
+
+
+# ------------------------------------------------------- a lista completa
+def test_a_lista_tem_todos_os_compostos_da_entrada(tmp_path):
+    """O produto: UM arquivo com TODOS os compostos da lista original.
+
+    `ranking.tsv` e `nao_ranqueados.tsv` continuam sendo o rastro de auditoria
+    e continuam disjuntos; `lista.tsv` e a uniao ordenada dos dois, gerada da
+    MESMA estrutura em memoria para que os tres nao possam divergir.
+    """
+    evid = _evidencias(tmp_path, [_ev("com_medida", "AAA", pchembl="8.2")])
+    lig = _ligantes_dom(tmp_path, [("com_medida", "AAA", _MORFINA),
+                                   ("sem_nada", "BBB", _CAFEINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--ligantes", lig]) == 0
+    lista = _ler(destino / NOME_LISTA)
+    assert [l["ligante"] for l in lista] == ["com_medida", "sem_nada"]
+    assert lista[0]["veredito"] == "medido"
+    assert lista[1]["veredito"] == "sem_evidencia"
+    # o rastro de auditoria nao muda de contrato
+    assert [l["ligante"] for l in _ler(destino / NOME_RANKING)] == ["com_medida"]
+    assert [l["ligante"] for l in _ler(destino / NOME_NAO_RANQUEADOS)] == \
+        ["sem_nada"]
+
+
+def test_a_lista_ordena_medido_antes_de_previsto_antes_de_sem_evidencia(tmp_path):
+    """A mesma chave lexicografica do ranking governa a lista inteira: a faixa
+    3 ja ordena por ultimo em `FAIXAS`, logo nao ha segunda regra de ordem."""
+    evid = _evidencias(tmp_path, [
+        _ev("medido", "AAA", pchembl="6.1"),
+        _ev("previsto", "BBB", tipo_evidencia="predito", valor="0.99",
+            pchembl="")])
+    lig = _ligantes_dom(tmp_path, [("medido", "AAA", _MORFINA),
+                                   ("previsto", "BBB", _CAFEINA),
+                                   ("nada", "CCC", _DECANO)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--ligantes", lig]) == 0
+    lista = _ler(destino / NOME_LISTA)
+    assert [l["ligante"] for l in lista] == ["medido", "previsto", "nada"]
+    assert [l["posicao"] for l in lista] == ["1", "2", "3"]
+
+
+def test_reprovado_no_portao_tem_veredito_proprio_na_lista(tmp_path):
+    """O portao reprova por SMILES ilegivel ou alerta forte de bula: as duas
+    coisas dizem "nao aplique", logo o veredito sobrepoe a evidencia -- e o
+    motivo preserva o criterio que decidiu."""
+    evid = _evidencias(tmp_path, [_ev("cipro", "R" * 27, pchembl="8.9")])
+    portao = _tsv(tmp_path / "portao.tsv", COLUNAS_PORTAO, [
+        {"ligante": "cipro", "ligante_inchikey_parental": "R" * 27,
+         "aprovado": "nao", "motivos": "alerta_bula=neuropathy@boxed_warning",
+         "politica": "alerta_bula=reprovar"}])
+    lig = _ligantes_dom(tmp_path, [("cipro", "R" * 27, _MORFINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--portao", portao, "--ligantes", lig,
+                 "--sem-canal-negativo"]) == 0
+    linha = _ler(destino / NOME_LISTA)[0]
+    assert linha["veredito"] == "reprovado_no_portao"
+    assert "alerta_bula" in linha["veredito_motivo"]
+    assert linha["pchembl"] == "8.9"   # a evidencia nao desaparece
+
+
+def test_o_manifesto_conta_a_lista_completa(tmp_path):
+    """Tabela sem manifesto nao e citavel, e contagem que o manifesto nao
+    registra nao e verificavel: `na_lista` tem de bater com as linhas de
+    `lista.tsv`, que e a uniao de ranqueados e nao ranqueados."""
+    import json
+    evid = _evidencias(tmp_path, [_ev("com_medida", "AAA", pchembl="8.2")])
+    lig = _ligantes_dom(tmp_path, [("com_medida", "AAA", _MORFINA),
+                                   ("sem_nada", "BBB", _CAFEINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--ligantes", lig]) == 0
+    contagens = json.loads(
+        (destino / NOME_MANIFESTO).read_text())["contagens"]
+    assert contagens["na_lista"] == len(_ler(destino / NOME_LISTA)) == 2
+    assert contagens["na_lista"] == (contagens["ranqueados"]
+                                    + contagens["nao_ranqueados"])

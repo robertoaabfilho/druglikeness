@@ -453,6 +453,23 @@ afirmativo.
 `nao_ranqueados.tsv` **não tem coluna `posicao`** de propósito: uma coluna
 vazia convidaria a ordenar aquela tabela como se fosse ranking.
 
+#### `lista.tsv` é o produto; as outras duas são a auditoria
+
+A fase 3 publica **quatro** arquivos. `lista.tsv` tem **todos os compostos da
+lista original** numa tabela só, na mesma ordem lexicográfica — é o que se
+entrega. `ranking.tsv` (quem ordena) e `nao_ranqueados.tsv` (quem não ordena, e
+por quê) continuam disjuntos e com o contrato de antes: são o rastro.
+
+Os três saem do **mesmo formatador** e da **mesma estrutura em memória**, então
+não podem divergir, e o manifesto registra `na_lista`, que tem de bater com
+`ranqueados + nao_ranqueados` — é isso que prova que a lista não perdeu nem
+duplicou ninguém.
+
+Em `lista.tsv` a `posicao` é preenchida para todos. Isso não convida a ler
+`sem_evidencia` como "pior": quem diz o que a linha autoriza é o `veredito`, e
+a faixa 3 já ordenava por último em `FAIXAS` — não houve segunda regra de
+ordem.
+
 #### Os dois canais saem na mesma linha
 
 A pergunta tem duas metades — que composto tem evidência **medida**, e qual é a
@@ -487,6 +504,13 @@ calibra:
 | `previsto_sem_dominio` | só previsão, zona `indeterminado` |
 | `previsto_incerto` | só previsão, na zona `fora`/`extrapolado` (AUROC 0,499) |
 | `sem_evidencia` | faixa 3 |
+| `reprovado_no_portao` | o portão reprovou — **sobrepõe** os de cima |
+
+`reprovado_no_portao` manda por mais forte que seja a evidência: o portão só
+reprova por SMILES ilegível e alerta forte de bula, e as duas coisas dizem "não
+aplique" — o ciprofloxacino com `pchembl` alto continua sendo um composto que
+*causa* a condição. A evidência não desaparece da linha; só o veredito muda, e
+o motivo preserva o critério que decidiu.
 
 Os três vereditos previstos saem da ordem de confiabilidade **já calibrada** em
 `dominio._ORDEM`, não de uma segunda classificação de zona. São três e não dois

@@ -49,6 +49,20 @@ COLUNAS_RANKING = [
 # previsao publicada -- inclusive em linha de faixa medida, onde nao mexe na
 # ordem (`faixa.chave` so a consulta nas faixas previstas).
 
+# `lista.tsv` -- o PRODUTO: todos os compostos da lista original numa tabela so,
+# na mesma ordem lexicografica do ranking. As mesmas colunas, porque e a mesma
+# linha: as duas saidas sao escritas pelo MESMO formatador, a partir da mesma
+# estrutura em memoria, para que nao possam divergir.
+#
+# `ranking.tsv` e `nao_ranqueados.tsv` continuam existindo, disjuntos e com o
+# contrato de antes: sao o rastro de auditoria (quem ordena, e quem nao ordena
+# com o motivo). `lista.tsv` e a uniao ordenada deles.
+#
+# Aqui `posicao` e preenchida para TODOS, e nao convida a ler `sem_evidencia`
+# como "pior": quem diz o que a linha autoriza e o `veredito`, e a faixa 3 ja
+# ordenava por ultimo em `FAIXAS` -- nao houve segunda regra de ordem.
+COLUNAS_LISTA = list(COLUNAS_RANKING)
+
 COLUNAS_NAO_RANQUEADOS = [
     "ligante", "ligante_inchikey_parental", "motivo", "faixa",
     "portao_aprovado", "portao_motivos", "procedencia",

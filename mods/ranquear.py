@@ -61,6 +61,7 @@ SAIDA_ERRO = 2
 SAIDA_PARCIAL = 3
 
 NOME_RANKING = "ranking.tsv"
+NOME_LISTA = "lista.tsv"
 NOME_NAO_RANQUEADOS = "nao_ranqueados.tsv"
 NOME_MANIFESTO = "manifesto.json"
 
@@ -353,6 +354,29 @@ def _parametros(args, canal_negativo, dispositivo) -> dict:
         # Os limites entram no manifesto porque MUDAM a ordem da saida.
         p["dominio"] = dominio.parametros()
     return p
+
+
+VEREDITO_REPROVADO = "reprovado_no_portao"
+
+
+def _aplicar_veredito_do_portao(resultado: dict, aprovado: str,
+                                motivos: str) -> None:
+    """O portao SOBREPOE o veredito de evidencia, no lugar.
+
+    O portao so reprova por duas coisas: SMILES que o RDKit nao le e alerta
+    forte de bula. As duas dizem "nao aplique", logo elas mandam, por forte
+    que seja a evidencia -- o ciprofloxacino com `pchembl` alto continua sendo
+    um composto que CAUSA a condicao.
+
+    A evidencia nao desaparece: `pchembl` e `p_afirmativo` continuam na linha.
+    O que muda e so o veredito, e o motivo preserva o criterio que decidiu --
+    "nada desaparece em silencio" vale aqui tambem.
+    """
+    if aprovado != "nao":
+        return
+    resultado["veredito"] = VEREDITO_REPROVADO
+    resultado["veredito_motivo"] = (f"reprovado no portao ({motivos})"
+                                    if motivos else "reprovado no portao")
 
 
 def _motivo_do_portao(aprovado: str, motivos: str) -> list[str]:
@@ -723,6 +747,10 @@ def main(argv=None) -> int:
 
     ranqueados = []
     fora = []
+    # `todos` alimenta `lista.tsv`, o produto. Ele acumula TODO composto, com o
+    # mesmo `resultado` que `ranqueados` usa -- o mesmo objeto, nao uma copia --
+    # para que as duas saidas nao possam divergir.
+    todos = []
     # Ligante que a etapa 1 conhece e `evidencias.tsv` nao menciona: a etapa 1
     # so escreve LINHAS DE EVIDENCIA, entao quem nao tem evidencia alguma nao
     # aparece la. Sem isto ele sumia -- nem ranqueado nem listado --, que e o
@@ -740,12 +768,23 @@ def main(argv=None) -> int:
                      "faixa": "3", "portao_aprovado": aprovado,
                      "portao_motivos": motivos,
                      "procedencia": procedencia_do_ranking()})
+        # Para `lista.tsv`: sem nenhuma linha de evidencia, a faixa e o
+        # veredito saem de `classificar` sobre a lista VAZIA, e nao de
+        # literais escritos aqui -- uma segunda definicao de "faixa 3"
+        # divergiria da primeira no dia em que uma delas mudasse.
+        resultado = classificar([], p_negativo=None)
+        _aplicar_veredito_do_portao(resultado, aprovado, motivos)
+        todos.append((chave(resultado, inchikey), nome_de_entrada, inchikey,
+                      resultado, aprovado, motivos, None, ""))
 
     for inchikey, (nome, linhas) in compostos.items():
         p_negativo, alvo_negativo = canal.get(inchikey, (None, ""))
         resultado = classificar(linhas, p_negativo=p_negativo,
                                 zona_por_alvo=zonas.get(inchikey))
         aprovado, motivos = _veredito(portao, inchikey)
+        _aplicar_veredito_do_portao(resultado, aprovado, motivos)
+        todos.append((chave(resultado, inchikey), nome, inchikey, resultado,
+                      aprovado, motivos, p_negativo, alvo_negativo))
         motivos_de_fora = _motivo_do_portao(aprovado, motivos)
         if resultado["faixa"] == "3":
             motivos_de_fora.append(esquema.MOTIVO_FAIXA_3)
@@ -763,6 +802,7 @@ def main(argv=None) -> int:
                            p_negativo, alvo_negativo))
 
     ranqueados.sort(key=lambda item: item[0])
+    todos.sort(key=lambda item: item[0])
 
     destino = Path(args.saida)
     try:
@@ -776,16 +816,18 @@ def main(argv=None) -> int:
     nome_do_manifesto = (NOME_MANIFESTO_REPETICAO if args.manifesto
                          else NOME_MANIFESTO)
     caminhos = {nome: destino / nome
-                for nome in (NOME_RANKING, NOME_NAO_RANQUEADOS,
+                for nome in (NOME_RANKING, NOME_LISTA, NOME_NAO_RANQUEADOS,
                              nome_do_manifesto)}
     temporarios = {nome: atomico.temporario(c) for nome, c in caminhos.items()}
     try:
-        with EscritorTSV(temporarios[NOME_RANKING],
-                         esquema.COLUNAS_RANKING) as esc:
-            for posicao, (_, nome, inchikey, resultado, aprovado, motivos,
-                          p_negativo, alvo_negativo) in \
-                    enumerate(ranqueados, start=1):
-                esc.escrever({
+        def _linha(posicao, nome, inchikey, resultado, aprovado, motivos,
+                   p_negativo, alvo_negativo) -> dict:
+            """A linha publicada, num lugar so.
+
+            `ranking.tsv` e `lista.tsv` tem as mesmas colunas e a mesma
+            semantica; duas montagens separadas divergiriam na primeira coluna
+            nova que entrasse em uma e nao na outra."""
+            return {
                     "posicao": posicao, "ligante": nome,
                     "smiles": smiles_por_inchikey.get(inchikey, ""),
                     "ligante_inchikey_parental": inchikey,
@@ -814,7 +856,16 @@ def main(argv=None) -> int:
                     "zona_dominio": resultado["zona_dominio"],
                     "portao_aprovado": aprovado, "portao_motivos": motivos,
                     "observacao": resultado["observacao"],
-                    "procedencia": procedencia_do_ranking()})
+                    "procedencia": procedencia_do_ranking()}
+
+        with EscritorTSV(temporarios[NOME_RANKING],
+                         esquema.COLUNAS_RANKING) as esc:
+            for posicao, registro in enumerate(ranqueados, start=1):
+                esc.escrever(_linha(posicao, *registro[1:]))
+        with EscritorTSV(temporarios[NOME_LISTA],
+                         esquema.COLUNAS_LISTA) as esc:
+            for posicao, registro in enumerate(todos, start=1):
+                esc.escrever(_linha(posicao, *registro[1:]))
         with EscritorTSV(temporarios[NOME_NAO_RANQUEADOS],
                          esquema.COLUNAS_NAO_RANQUEADOS) as esc:
             for linha in fora:
@@ -831,6 +882,10 @@ def main(argv=None) -> int:
             contagens={"compostos": len(compostos),
                        "ranqueados": len(ranqueados),
                        "nao_ranqueados": len(fora),
+                       # `na_lista` e a uniao dos dois: e o tamanho do produto,
+                       # e bater com `ranqueados + nao_ranqueados` e o que
+                       # prova que `lista.tsv` nao perdeu nem duplicou ninguem.
+                       "na_lista": len(todos),
                        "linhas_sem_forma_parental": linhas_descartadas,
                        "sem_fingerprint": sem_fingerprint}), encoding="utf-8")
         # Confere TODOS os destinos antes de trocar QUALQUER um: um
