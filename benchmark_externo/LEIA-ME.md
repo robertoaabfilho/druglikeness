@@ -1045,3 +1045,126 @@ Arquivos: `corrigir.py`, `resultado_proxy_dominio.tsv`,
 `resultado_vies_tamanho.tsv` (as 616 inclinações por cabeça),
 `resultado_decis_similaridade.tsv`, `resultado_preditores_alvo.tsv`,
 `classes_alvo.json`.
+
+# Adendo 9 — ChemBERTa como segundo eixo de domínio: medido e recusado
+
+O Adendo 8 deixou uma pergunta aberta. Abaixo de `sim_top5 < 0,20` o preditor
+fica no azar, e isso foi chamado de "zona morta". Mas é uma afirmação sobre **um
+espaço de similaridade**, não sobre a molécula: outro espaço define outra
+vizinhança. Havia precedente nos próprios dados — no Adendo 4 o descritor
+físico-químico não pontuou atividade (0,4953) mas **redefiniu novidade** de
+forma útil. A redefinição funcionou onde a pontuação falhou.
+
+Então: restrito à zona morta do ECFP4, a similaridade no espaço do ChemBERTa
+separa ativo de decoy? E, se separar, isso vira acerto a mais no topo?
+
+## Duas tentativas, e o que a primeira tinha de errado
+
+A primeira versão mediu 7 alvos com decoy sorteado da biblioteca de
+prospecção, e deu AUROC 0,96 nos dois eixos. **Não era resultado, era o viés de
+decoy** — o mesmo que no Adendo 5 levou o PP4CKD de 0,572 real para 0,97–1,00
+aparente. Similaridade separa ativo de molécula qualquer sem precisar de
+habilidade nenhuma.
+
+Pior: dos 48 ativos na zona morta, **43 eram de um único alvo** com 67
+referências. Ali "zona morta" não significava novidade estrutural, significava
+**alvo pobre de referência** — com 67 ativos de referência, 7.956 dos 8.000
+decoys caem abaixo de 0,20 porque o conjunto não cobre espaço nenhum.
+
+A versão que vale corrige as duas coisas: decoy é **ativo de outro alvo**
+(actives-as-decoys, Chen et al. 2019), e o painel são os 317 alvos coletados a
+partir da sondagem, não 7.
+
+## O eixo: o efeito encolhe à medida que entram alvos
+
+| alvos no painel | n (alvos com ativo na zona morta) | ECFP4 | ChemBERTa | diferença | Wilcoxon pareado |
+|---|---|---|---|---|---|
+| 145 | 17 | 0,5448 | 0,6356 | +0,091 | — |
+| 171 | 18 | 0,5454 | 0,6160 | +0,071 | 0,090 |
+| **300** | **25** | **0,5409** | **0,5716** | **+0,031** | **0,122** |
+
+Projeção que eu fiz e que estava errada, na direção otimista: supondo efeito
+constante, n=24 daria p≈0,047. Deu **0,122**. O efeito era inflado pela amostra
+pequena e regrediu à média — a mesma lição do 0,7077 de 3 alvos que virou 0,6322
+em 145. O teste de sinais (15/25, p=0,42) nunca passou; o Wilcoxon, que usa a
+magnitude e não só o sinal, chegou mais perto e também não passa.
+
+O que sobrevive é modesto: na zona morta o ChemBERTa fica acima do azar em
+**18/25 alvos (p=0,043)** contra 14/25 do ECFP4 (p=0,69). Empilhado, ECFP4
+0,5409 [0,5185; 0,5633] e ChemBERTa 0,5716 [0,5489; 0,5942].
+
+Fora da zona morta o ECFP4 domina sem ambiguidade: **0,9190 contra 0,7537**.
+
+Conclusão sobre o eixo: a zona morta **é real nos dois espaços**, com uma nuance
+que não estava prevista — ela não é azar exato, é ~0,54–0,57 em ambos. Há um
+resíduo de sinal, pequeno, e o ChemBERTa não o recupera melhor que o fingerprint
+de forma demonstrável.
+
+## A medição que decide: precisão no topo
+
+A zona de domínio **não pontua** — ela desempata dentro da faixa prevista
+(`faixa.chave`). Logo o que ela tem de melhorar é o topo da lista, e isso se
+mede direto, sem depender de significância num teste de 25 alvos.
+
+Desenho: modelo `chembl_28_multitask.onnx` (jan/2021, o mesmo do Adendo 6),
+referência ≤2020, teste ≥2022 (fora do treino do modelo), decoy = ativo de outro
+alvo, desempate pessimista. **O escore é idêntico nos três arranjos** — sempre o
+`p` do modelo; o que muda é só a ordem de desempate. O corte do ChemBERTa não foi
+decretado: saiu do quantil dos decoys que iguala a taxa de aprovação do corte
+0,20 do ECFP4, **calibrado em 158 alvos e medido nos outros 159** — decidir o
+corte no mesmo conjunto onde se mede foi a falha do Adendo 8 e não se repete.
+
+| k | base (`p` só) | ecfp (produção) | combinado | comb − ecfp |
+|---|---|---|---|---|
+| 5 | 0,2367 | 0,2449 | 0,2422 | −0,0027 |
+| 10 | 0,2381 | 0,2463 | 0,2429 | −0,0034 |
+| 20 | 0,2344 | **0,2435** | 0,2367 | **−0,0068** |
+| 50 | 0,2120 | 0,2193 | 0,2156 | −0,0037 |
+
+Em 147 alvos de medição, prec@20 **melhora em 0 alvos e piora em 10**
+(p=0,0020); prec@50 melhora em 1 e piora em 16 (p=0,00027). Zero melhoras contra
+dez pioras não é ruído.
+
+**Por que piora, com o número que explica.** O ChemBERTa resgatou **389 dos 588
+ativos (66,2%)** que estavam fora da zona do ECFP4 — resgatar funcionou. Mas
+promoveu decoy suficiente junto para diluir o topo. O corte calibrado ficou em
+0,9186 com faixa **0,585 a 0,951** entre alvos: um corte global não serve para um
+eixo cuja escala varia tanto de alvo para alvo. E o teto de qualquer conserto é
+baixo — mesmo com corte por alvo, o portão só pode explorar os +0,03 de AUROC do
+eixo, que está em p=0,122.
+
+## Veredito
+
+**O ChemBERTa não entra no pipeline.** Nem como eixo de domínio, nem como canal.
+O embedding está sadio (`cos(butanol, pentanol)` 0,978 contra
+`cos(butanol, benzimidazol)` 0,499, verificado nas duas execuções), então a
+recusa é sobre o que ele acrescenta, não sobre a implementação.
+
+## O achado que vale mais que o negativo
+
+A mesma medição validou o que **está** em produção. A zona de domínio do ECFP4
+bate o `p` puro em todos os k — prec@20 **0,2435 contra 0,2344**, prec@5 0,2449
+contra 0,2367. Isso não tinha sido medido assim antes: a calibração original
+(Adendo 8) era sobre AUROC por banda, não sobre precisão no topo, e o que o
+ranqueamento entrega é o topo. A `mods/ranque/dominio.py` que entrou em produção
+está ganhando acerto onde importa, num holdout temporal de 147 alvos com decoy
+sendo ativo de outro alvo e modelo anterior aos ativos de teste.
+
+## Limites desta medição
+
+* O corte do ChemBERTa é global. A faixa 0,585–0,951 entre alvos sugere que um
+  corte por alvo se comportaria melhor, e isso **não foi medido** — a decisão de
+  não medir vem do teto imposto pelo eixo, não de o experimento ser inviável.
+* 25 alvos chegam a 10 ativos na zona morta, de 300 medidos. A zona morta é um
+  lugar raro: 674 ativos em 78.646 moléculas (0,86%).
+* 5 dos 322 alvos da sondagem ficaram fora: 3 por passarem de 15 mil atividades
+  (mesmo corte do holdout escalado) e 2 por falha de rede durante uma queda da
+  API do ChEMBL.
+* `prec@k` aqui usa decoy que é ativo de outro alvo. O valor absoluto (~0,24) não
+  é comparável ao do Adendo 6, que usava outro conjunto de decoys; o que se
+  compara são os três arranjos entre si, que compartilham tudo menos a ordem de
+  desempate.
+
+Arquivos: `coletar_painel.py`, `chemberta_painel.py`,
+`precisao_eixo_combinado.py`, `resultado_chemberta_dominio.tsv`,
+`resultado_precisao_combinada.tsv`.
