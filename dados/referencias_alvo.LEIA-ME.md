@@ -54,6 +54,40 @@ não casar com ortólogo de rato ou camundongo. Filtros:
 
 Cliente genérico, sem identificar o usuário ao serviço externo.
 
+## A coluna `pchembl`, anotada em 2026-11-29
+
+As colunas são `alvo_chembl_id`, `uniprot`, `molecula_chembl_id`, `smiles` e
+`pchembl`. A coleta original **filtrava** por `pchembl >= 6` e descartava o
+valor; ele voltou porque a fase 3 publica `similar_pchembl` — com que força o
+conhecido mais parecido age naquele alvo. Um vizinho a 0,19 de similaridade que
+age a 9,2 e um a 0,33 que age a 6,4 dizem coisas diferentes sobre a previsão, e
+sem o valor o leitor não distinguia os dois.
+
+Anotada por `mods/anotar_pchembl.py`, com os **mesmos filtros** acima
+(`pchembl >= 6`, ensaio `B`/`F`) e junção em (alvo, molécula). Quando há mais de
+uma medida para o par, fica a **maior** — o mesmo `max` com que o par entrou
+aqui e com que as faixas agregam.
+
+**18.286 de 18.286 linhas receberam valor**; nenhuma célula vazia, nenhum valor
+abaixo de 6,0 (conferência independente de que a junção casou o par certo),
+média 7,03, máximo 11,00.
+
+O script **só acrescenta a coluna**: ele levanta erro se o conjunto de linhas
+não sair idêntico, e as colunas 1–4 deste arquivo são byte a byte as de antes.
+Recoletar o arquivo do zero mudaria o conjunto de linhas — o ChEMBL andou desde
+a coleta —, e a **contagem por alvo** é o que decide `indeterminado` em
+`dominio.MIN_REFERENCIAS` (o salto medido está entre 373 e 1.549, o corte
+declarado é 500). Linha a mais ou a menos poderia mudar a zona de um alvo e,
+por ela, a ordem do ranking, de carona numa mudança que era para ser de coluna.
+Quem quiser recoletar que o faça como mudança própria, com a contagem na mão.
+
+**A paginação por offset do ChEMBL não é estável sem ordenação.** A primeira
+execução da anotação deixou 2.631 das 5.790 linhas de CHEMBL233 em branco
+enquanto o par existia na API (CHEMBL100574, Ki 6,64, ensaio `B`) — e a célula
+vazia não reclamava de nada. Por isso a consulta em lote leva
+`order_by=molecule_chembl_id` **e** o que o lote não trouxer é repescado par a
+par, que é consulta exata. Quem repetir a anotação precisa das duas coisas.
+
 ## Por que os quatro alvos de baixo precisam de tratamento diferente
 
 `sim_top5` é a média das 5 **maiores** similaridades. Com pouca referência, as
