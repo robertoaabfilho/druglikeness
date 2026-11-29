@@ -9,7 +9,8 @@ escritor, nao do nome da coluna, por isso nenhum nome aqui comeca com ele.
 
 COLUNAS_RANKING = [
     "posicao", "ligante", "smiles", "ligante_inchikey_parental",
-    "alvo_uniprot", "alvo", "alvo_procedencia", "faixa", "valor",
+    "alvo_uniprot", "alvo_pdb", "alvo", "alvo_procedencia",
+    "faixa", "valor",
     "veredito", "veredito_motivo",
     "alvo_medido", "alvo_medido_uniprot", "alvo_medido_procedencia",
     "alvo_medido_escore_associacao", "alvo_medido_sintoma",
@@ -45,6 +46,15 @@ COLUNAS_RANKING = [
 # DIFERENTES -- a medida pode estar num alvo e a previsao noutro --, e um
 # escore sem o alvo responsavel nao e auditavel. `alvo` repete o que decidiu a
 # faixa, para quem le so uma coluna.
+#
+# `alvo_pdb` e DERIVADO do `alvo_uniprot`, nunca identidade: ele pode ser vazio
+# (proteina sem estrutura resolvida) ou multiplo (o OPRM1 tem dezenas), e usa-lo
+# como chave partiria o mesmo alvo entre suas estruturas. Ele responde outra
+# pergunta -- ha estrutura para ancorar o composto? --, sai do cache de
+# `mods/evidencias/pdb.py` e descreve o alvo que DECIDIU a faixa, como
+# `alvo_uniprot` e `alvo_procedencia`. Celula vazia nao distingue "nao tem
+# estrutura" de "nunca foi consultado": quem distingue e o arquivo de cache,
+# onde linha presente com `pdb` vazio e resposta e alvo ausente e falta.
 #
 # `*_escore_associacao` e `*_sintoma` sao o escore de associacao alvo-doenca do
 # Open Targets, que a etapa 1 calculava e nenhuma saida da fase 3 publicava. Um

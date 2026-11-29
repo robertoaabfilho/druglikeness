@@ -52,6 +52,7 @@ from mods.evidencias.manifesto import (hashes_de_entrada_ausentes,
 from mods.evidencias.esquema import TIPO_PREDITO
 from mods.evidencias.resumo import MINIMO_TREINO
 from mods.portao.esquema import EscritorTSV, ler_tsv
+from mods.evidencias import pdb as mod_pdb
 from mods.ranque import dominio, esquema, negativo
 from mods.ranque.faixa import (ORIGENS_DO_USUARIO, chave, classificar,
                                ORIGENS_DE_ENRIQUECIMENTO)
@@ -75,7 +76,7 @@ NOME_MANIFESTO_REPETICAO = "manifesto_repeticao.json"
 # nao servem: esta fase nao consulta servico nenhum, e depende do PP4CKD, que
 # a etapa 2 nao conhece.
 VERSOES_DA_REPETICAO = ("rdkit", "torch", "pp4ckd_md5", "rotulos_md5",
-                        "evidencias_md5", "portao_md5", "alvos_md5",
+                        "evidencias_md5", "portao_md5", "alvos_md5", "pdb_md5",
                         "ligantes_md5")
 # `rotulos_md5` entra porque o `target_labels.tsv` decide organismo, `n_ativos`
 # e `pref_name` -- a mascara do canal negativo inteira. Sem ele, repetir com
@@ -93,6 +94,7 @@ ENTRADAS_HASHEADAS = ("evidencias_md5",)
 # `hashes_de_entrada_ausentes` compara), por isso a chave e o nome do
 # parametro registrado, nao o da flag.
 CONDICIONAIS = (("portao", "portao_md5"), ("alvos", "alvos_md5"),
+                ("pdb", "pdb_md5"),
                 ("canal_negativo", "pp4ckd_md5"),
                 ("canal_negativo", "rotulos_md5"),
                 ("canal_negativo", "ligantes_md5"))
@@ -134,6 +136,10 @@ def analisar(argv=None):
                          "'aprovado' por omissao")
     ap.add_argument("--alvos", metavar="TSV",
                     help="alvos_enriquecidos.tsv da etapa 1")
+    ap.add_argument("--pdb", metavar="TSV",
+                    help="cache UniProt->PDB de `mods/coletar_pdb.py`. Sem "
+                         "isto a coluna alvo_pdb sai vazia -- esta fase nao "
+                         "consulta servico nenhum")
     ap.add_argument("--limite", type=_inteiro_positivo, metavar="N",
                     help="usar so os N primeiros compostos")
     ap.add_argument("--ligantes", metavar="TSV",
@@ -245,7 +251,8 @@ def _validar(args) -> str | None:
                             ("--rotulos", args.rotulos),
                             ("--manifesto-etapa1", args.manifesto_etapa1),
                             ("--manifesto", args.manifesto),
-                            ("--alvos", args.alvos)):
+                            ("--alvos", args.alvos),
+                            ("--pdb", args.pdb)):
         if caminho and not Path(caminho).is_file():
             return f"{rotulo}: arquivo nao encontrado: {caminho}"
     destino = Path(args.saida)
@@ -262,6 +269,7 @@ def _validar(args) -> str | None:
     for rotulo, caminho in (("--evidencias", args.evidencias),
                             ("--portao", args.portao),
                             ("--alvos", args.alvos),
+                            ("--pdb", args.pdb),
                             ("--ligantes", args.ligantes),
                             ("--manifesto-etapa1", args.manifesto_etapa1),
                             ("--manifesto", args.manifesto)):
@@ -346,6 +354,7 @@ def _parametros(args, canal_negativo, dispositivo) -> dict:
     p = {"canal_negativo": canal_negativo,
          "dispositivo": dispositivo,
          "alvos": bool(args.alvos),
+         "pdb": bool(args.pdb),
          "minimo_treino": args.minimo_treino,
          "lote": args.lote,
          "limite": args.limite,
@@ -697,6 +706,7 @@ def main(argv=None) -> int:
         "evidencias_md5": procedencia.md5(args.evidencias),
         "portao_md5": procedencia.md5_ou_none(args.portao),
         "alvos_md5": procedencia.md5_ou_none(args.alvos),
+        "pdb_md5": procedencia.md5_ou_none(args.pdb),
         "ligantes_md5": procedencia.md5_ou_none(args.ligantes),
         "rotulos_md5": procedencia.md5_ou_none(args.rotulos),
         "pp4ckd_md5": procedencia.md5_ou_none(args.checkpoint),
@@ -799,6 +809,12 @@ def main(argv=None) -> int:
 
     try:
         associacao = _associacao_por_alvo(args.alvos)
+        # So LEITURA de arquivo: o PDB vem do cache que `mods/coletar_pdb.py`
+        # gravou, e nunca da rede. Esta fase nao consulta servico nenhum, e e
+        # isso que faz `procedencia_do_ranking` poder ser fixa.
+        pdb_por_uniprot = {k: v["pdb"] for k, v in
+                           mod_pdb.ler_cache(args.pdb).items()} if args.pdb \
+            else {}
     except (OSError, ValueError) as e:
         print(f"[ERRO] {e}", file=sys.stderr)
         return SAIDA_ERRO
@@ -892,6 +908,12 @@ def main(argv=None) -> int:
                     "smiles": smiles_por_inchikey.get(inchikey, ""),
                     "ligante_inchikey_parental": inchikey,
                     "alvo_uniprot": resultado["alvo_uniprot"],
+                    # O PDB descreve o alvo que DECIDIU a faixa, como
+                    # `alvo_uniprot` e `alvo_procedencia`: ele e derivado do
+                    # UniProt, logo quem quiser as estruturas do outro canal
+                    # as procura no cache pelo UniProt daquele canal.
+                    "alvo_pdb": mod_pdb.celula(
+                        pdb_por_uniprot.get(resultado["alvo_uniprot"], [])),
                     "alvo_procedencia": resultado["alvo_procedencia"],
                     "faixa": resultado["faixa"],
                     "valor": _texto(resultado["valor"]),

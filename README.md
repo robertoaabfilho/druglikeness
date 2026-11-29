@@ -492,6 +492,45 @@ proteínas diferentes — na morfina, medida no OPRM1 (`P35372`, da lista) e
 previsão no SERT (`P31645`, vindo da doença). `alvo_uniprot` e
 `alvo_procedencia` repetem o canal que decidiu a faixa.
 
+#### `alvo_pdb`: derivado do UniProt, com cache próprio
+
+A identidade do alvo é o **UniProt**; o PDB é derivado dela, pode ser vazio
+(proteína sem estrutura resolvida) ou múltiplo (o OPRM1 humano tem 35 entradas
+na release 2026_04), e responde outra pergunta: *há estrutura para ancorar o
+composto neste alvo?* Usá-lo como chave partiria o mesmo alvo entre suas
+estruturas.
+
+A célula lista até cinco IDs e diz quantos ficaram de fora (`4DKL 8EF5 … (+30)`),
+para que "5 estruturas" não passe por total; a lista inteira fica no cache. Ela
+descreve o alvo que **decidiu a faixa**, como `alvo_uniprot` e
+`alvo_procedencia` — quem quiser as estruturas do outro canal as procura no
+cache pelo UniProt daquele canal.
+
+O cache é um **arquivo próprio**, e não o cache de respostas de
+`mods/evidencias/cache.py`: aquele invalida por pasta de versão (Open Targets +
+ChEMBL + Reactome), e o UniProt não está nessa pasta — uma entrada dele seria
+servida para sempre sem nunca envelhecer. Aqui cada linha guarda a release que
+a respondeu (`x-uniprot-release`) e a data, então o dado velho se declara. O
+viés do envelhecimento é conhecido: a lista de estruturas de uma proteína quase
+só **cresce**, logo cache velho subestima, não mente.
+
+Linha presente com `pdb` vazio é **resposta** ("foi perguntado, não tem"); alvo
+**ausente** do arquivo é falta ("nunca perguntado"). Sem a distinção, toda
+proteína sem estrutura seria reconsultada em cada execução. Falha de rede num
+alvo não entra no cache: gravar lista vazia ali afirmaria "não tem estrutura"
+sobre um alvo que não foi lido.
+
+```bash
+python -m mods.coletar_pdb --entrada saida/evidencias.tsv \
+    --cache dados/pdb_por_uniprot.tsv          # consulta só o que falta
+python -m mods.ranquear ... --pdb dados/pdb_por_uniprot.tsv
+```
+
+O coletor é a **única** peça deste caminho que toca a rede, e existe separado
+por isso: a fase 3 publica a coluna lendo o arquivo e continua sem consultar
+serviço nenhum — o que é o que permite `procedencia_do_ranking` ser fixa e a
+repetição conferir a entrada por MD5 (`pdb_md5` entra no manifesto).
+
 #### O escore de associação alvo-doença, que antes morria na etapa 1
 
 O Open Targets publica, por par alvo-doença, um escore de associação. A etapa 1

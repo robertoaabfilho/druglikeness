@@ -1207,3 +1207,56 @@ def test_sem_alvos_a_coluna_do_escore_existe_vazia(tmp_path):
                  "--ligantes", lig, "--sem-canal-negativo"]) == 0
     linha = _ler(destino / NOME_LISTA)[0]
     assert linha["alvo_medido_escore_associacao"] == ""
+
+
+def _cache_pdb(tmp_path, linhas):
+    from mods.evidencias import pdb as mod_pdb
+    caminho = tmp_path / "pdb_por_uniprot.tsv"
+    mod_pdb.escrever_cache(caminho, linhas)
+    return str(caminho)
+
+
+def test_o_pdb_do_alvo_sai_na_lista(tmp_path):
+    """O PDB e derivado do UniProt e responde outra pergunta: ha estrutura
+    para ancorar o composto neste alvo?"""
+    evid = _evidencias(tmp_path, [
+        _ev("morfina", "A" * 27, alvo_uniprot="P35372", pchembl="8.9")])
+    cache = _cache_pdb(tmp_path, {
+        "P35372": {"pdb": ["4DKL", "8EF5"], "release": "2026_04",
+                   "consultado_em": "2026-11-29"}})
+    lig = _ligantes_dom(tmp_path, [("morfina", "A" * 27, _MORFINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--pdb", cache, "--ligantes", lig,
+                 "--sem-canal-negativo"]) == 0
+    linha = _ler(destino / NOME_LISTA)[0]
+    assert linha["alvo_pdb"] == "4DKL 8EF5"
+
+
+def test_alvo_sem_estrutura_e_alvo_sem_uniprot_saem_vazios(tmp_path):
+    """Celula vazia nos dois casos; o que distingue "nao tem" de "nao se
+    sabe" e o arquivo de cache, nao a lista."""
+    evid = _evidencias(tmp_path, [
+        _ev("sem_estrutura", "A" * 27, alvo_uniprot="Q7ZJM1"),
+        _ev("sem_uniprot", "B" * 27, alvo_uniprot="")])
+    cache = _cache_pdb(tmp_path, {
+        "Q7ZJM1": {"pdb": [], "release": "2026_04",
+                   "consultado_em": "2026-11-29"}})
+    lig = _ligantes_dom(tmp_path, [("sem_estrutura", "A" * 27, _MORFINA),
+                                   ("sem_uniprot", "B" * 27, _CAFEINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--pdb", cache, "--ligantes", lig,
+                 "--sem-canal-negativo"]) == 0
+    for linha in _ler(destino / NOME_LISTA):
+        assert linha["alvo_pdb"] == ""
+
+
+def test_sem_pdb_a_coluna_existe_vazia(tmp_path):
+    evid = _evidencias(tmp_path, [
+        _ev("morfina", "A" * 27, alvo_uniprot="P35372")])
+    lig = _ligantes_dom(tmp_path, [("morfina", "A" * 27, _MORFINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--ligantes", lig, "--sem-canal-negativo"]) == 0
+    assert _ler(destino / NOME_LISTA)[0]["alvo_pdb"] == ""
