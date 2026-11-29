@@ -1260,3 +1260,61 @@ def test_sem_pdb_a_coluna_existe_vazia(tmp_path):
     assert main(["--evidencias", evid, "--saida", str(destino),
                  "--ligantes", lig, "--sem-canal-negativo"]) == 0
     assert _ler(destino / NOME_LISTA)[0]["alvo_pdb"] == ""
+
+
+def _referencias_com_pchembl(tmp_path, trincas) -> str:
+    caminho = tmp_path / "referencias_pchembl.tsv"
+    texto = ["#alvo_chembl_id\tmolecula_chembl_id\tsmiles\tpchembl"]
+    for alvo, molecula, smiles, pchembl in trincas:
+        texto.append(f"{alvo}\t{molecula}\t{smiles}\t{pchembl}")
+    caminho.write_text("\n".join(texto) + "\n", encoding="utf-8")
+    return str(caminho)
+
+
+def test_a_lista_publica_o_lado_do_ligante_da_previsao(tmp_path):
+    """Por que esta previsao: a que conhecido o composto se parece, quanto, com
+    que forca aquele age no alvo, e que AUROC foi medida nessa zona."""
+    evid = _evidencias(tmp_path, [_prev_dom("morfina", "A" * 27, 0.55)])
+    refs = _referencias_com_pchembl(
+        tmp_path,
+        [("CHEMBL233", "CHEMBL70", _MORFINA, "9.1")] * 250
+        + [("CHEMBL233", f"CHEMBL_D{i}", _DECANO, "6.2") for i in range(250)])
+    lig = _ligantes_dom(tmp_path, [("morfina", "A" * 27, _MORFINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--ligantes", lig, "--referencias-de-alvo", refs,
+                 "--sem-canal-negativo"]) == 0
+    linha = _ler(destino / NOME_LISTA)[0]
+    assert linha["zona_dominio"] == "analogo"
+    assert float(linha["sim_top5"]) > 0.9
+    assert linha["similar_mais_proximo"] == "CHEMBL70"
+    assert float(linha["similar_sim"]) == 1.0      # ela E uma referencia
+    assert linha["similar_pchembl"] == "9.1"
+    assert linha["previsto_auroc_da_zona"] == "0.6819"
+
+
+def test_sem_referencias_as_colunas_do_ligante_saem_vazias(tmp_path):
+    evid = _evidencias(tmp_path, [_prev_dom("morfina", "A" * 27, 0.55)])
+    lig = _ligantes_dom(tmp_path, [("morfina", "A" * 27, _MORFINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--ligantes", lig, "--sem-canal-negativo"]) == 0
+    linha = _ler(destino / NOME_LISTA)[0]
+    for coluna in ("sim_top5", "similar_mais_proximo", "similar_sim",
+                   "similar_pchembl", "previsto_auroc_da_zona"):
+        assert linha[coluna] == "", coluna
+
+
+def test_referencia_sem_pchembl_nomeia_o_vizinho_sem_a_forca(tmp_path):
+    """O `referencias_alvo.tsv` publicado hoje nao tem a coluna de pchembl: o
+    vizinho continua nomeavel e a celula da forca fica vazia."""
+    evid = _evidencias(tmp_path, [_prev_dom("morfina", "A" * 27, 0.55)])
+    refs = _referencias(tmp_path, _REFS_COM_DISPERSAO)
+    lig = _ligantes_dom(tmp_path, [("morfina", "A" * 27, _MORFINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--ligantes", lig, "--referencias-de-alvo", refs,
+                 "--sem-canal-negativo"]) == 0
+    linha = _ler(destino / NOME_LISTA)[0]
+    assert linha["similar_mais_proximo"].startswith("CHEMBL_M")
+    assert linha["similar_pchembl"] == ""

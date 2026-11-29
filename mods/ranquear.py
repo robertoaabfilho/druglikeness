@@ -573,9 +573,14 @@ def _chaves_incompativeis(chaves_de_referencia: set, chaves_das_linhas: set) -> 
     return not (chaves_de_referencia & chaves_das_linhas)
 
 
-def _zonas_por_composto(compostos, smiles_por_composto, referencias):
-    """{inchikey: {chave do alvo: zona}}. A chave e a de
-    `dominio.carregar_referencias`: UniProt quando havia, ID quando nao.
+def _analise_por_composto(compostos, smiles_por_composto, referencias):
+    """{inchikey: {chave do alvo: analise}}, onde a analise traz a `zona` E o
+    lado do ligante (`sim_top5`, vizinho mais proximo, a forca dele). A chave
+    e a de `dominio._ler_referencias`: UniProt quando havia, ID quando nao.
+
+    Um passe so: a zona e o vizinho saem do MESMO `sim_top5`, e calcular duas
+    vezes 18 mil similaridades por composto para depois poder discordar de si
+    mesmo seria o pior dos dois mundos.
 
     So para composto que TEM linha prevista: a faixa medida nao olha o
     dominio, e calcular a similaridade dela seria trabalho jogado fora --
@@ -599,9 +604,18 @@ def _zonas_por_composto(compostos, smiles_por_composto, referencias):
         if fp is None:
             sem_fingerprint += 1
             continue
-        zonas[inchikey] = dom.zonas_do_composto(
+        zonas[inchikey] = dom.analise_do_composto(
             fp, dom.tamanho_de(smiles), referencias)
     return zonas, sem_fingerprint
+
+
+def _zonas(analises: dict, inchikey: str) -> dict:
+    """{chave do alvo: zona} do composto, a projecao que ORDENA.
+
+    Separada do mapa do vizinho porque e so ela que entra em `faixa.chave`:
+    passar a analise inteira onde se espera a zona faria a ordem depender, em
+    silencio, de campos que nao foram calibrados para ordenar."""
+    return {alvo: a["zona"] for alvo, a in (analises.get(inchikey) or {}).items()}
 
 
 def _associacao_por_alvo(caminho) -> dict:
@@ -767,13 +781,20 @@ def main(argv=None) -> int:
         smiles_por_inchikey = {k: smiles
                                for k, (_, smiles) in ligantes_de_entrada.items()}
         canal = {}
-        zonas = {}
+        # `analises` traz, por composto e por alvo, a zona E o lado do
+        # ligante. As duas projecoes que `classificar` recebe saem dela, do
+        # mesmo `sim_top5`.
+        analises = {}
         sem_fingerprint = 0
         sem_fingerprint_dominio = 0
         if args.referencias_de_alvo:
-            por_alvo = dominio.carregar_referencias(args.referencias_de_alvo)
+            # Leitura DETALHADA: o vizinho mais proximo precisa ser NOMEADO, e
+            # a forca dele (`pchembl`) sai da mesma linha do arquivo. A
+            # projecao de SMILES continua existindo para o eixo de dominio.
+            por_alvo = dominio.carregar_referencias_detalhadas(
+                args.referencias_de_alvo)
             referencias = dominio.preparar_referencias(por_alvo)
-            zonas, sem_fingerprint_dominio = _zonas_por_composto(
+            analises, sem_fingerprint_dominio = _analise_por_composto(
                 compostos,
                 {k: smiles for k, (_, smiles) in ligantes_de_entrada.items()},
                 referencias)
@@ -855,8 +876,9 @@ def main(argv=None) -> int:
     for inchikey, (nome, linhas) in compostos.items():
         p_negativo, alvo_negativo = canal.get(inchikey, (None, ""))
         resultado = classificar(linhas, p_negativo=p_negativo,
-                                zona_por_alvo=zonas.get(inchikey),
-                                associacao_por_alvo=associacao)
+                                zona_por_alvo=_zonas(analises, inchikey),
+                                associacao_por_alvo=associacao,
+                                vizinho_por_alvo=analises.get(inchikey))
         aprovado, motivos = _veredito(portao, inchikey)
         _aplicar_veredito_do_portao(resultado, aprovado, motivos)
         todos.append((chave(resultado, inchikey), nome, inchikey, resultado,
@@ -948,6 +970,12 @@ def main(argv=None) -> int:
                     "alvo_negativo": alvo_negativo,
                     "medida_sem_pchembl": resultado["medida_sem_pchembl"],
                     "zona_dominio": resultado["zona_dominio"],
+                    "previsto_auroc_da_zona":
+                        _texto(resultado["previsto_auroc_da_zona"]),
+                    "sim_top5": _texto(resultado["sim_top5"]),
+                    "similar_mais_proximo": resultado["similar_mais_proximo"],
+                    "similar_sim": _texto(resultado["similar_sim"]),
+                    "similar_pchembl": _texto(resultado["similar_pchembl"]),
                     "portao_aprovado": aprovado, "portao_motivos": motivos,
                     "observacao": resultado["observacao"],
                     "procedencia": procedencia_do_ranking()}

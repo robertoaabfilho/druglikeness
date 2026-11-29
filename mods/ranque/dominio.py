@@ -92,6 +92,8 @@ Limites de validade
   codigo a ser esquecida: sao parametro do ranqueamento.
 """
 
+from typing import NamedTuple
+
 # O fingerprint do EIXO DE DOMINIO e fixo, e NAO o do modelo.
 #
 # 0,20 foi calibrado com ECFP4 raio 2 em 1024 bits (o modelo multitarefa do
@@ -123,6 +125,25 @@ INDETERMINADO = "indeterminado"
 # `extrapolado` fica junto de `fora`: ali a similaridade NAO e falta de
 # informacao, e informacao enganosa -- ver abaixo.
 _ORDEM = {ANALOGO: 0, BANDA: 0, INDETERMINADO: 1, FORA: 2, EXTRAPOLADO: 2}
+
+# A AUROC MEDIDA em cada zona (adendo 8). Ela sai na saida para que o leitor
+# saiba o que a previsao vale ali, e so existe onde foi medida:
+#
+# * `analogo` e `banda` sao os dois lados do corte de 0,25 DENTRO do estrato
+#   `sim_top5 >= 0,20`, que foi medido junto: 0,6819. Separar os dois numeros
+#   exigiria medir cada lado, o que nao foi feito.
+# * `extrapolado` NAO tem AUROC propria. Ele ordena junto de `fora` por decisao
+#   DECLARADA -- ali a similaridade e enganosa, nao baixa --, e emprestar-lhe o
+#   0,4987 publicaria declaracao como medicao.
+# * `indeterminado` tambem nao tem, pelo motivo de sempre: nao saber nao e
+#   saber que e azar.
+AUROC_DA_ZONA = {ANALOGO: 0.6819, BANDA: 0.6819, FORA: 0.4987}
+
+
+def auroc_da_zona(zona_do_composto):
+    """AUROC medida naquela zona, ou None onde nao houve medicao."""
+    return AUROC_DA_ZONA.get((zona_do_composto or "").strip())
+
 
 # Percentis do tamanho das referencias que delimitam a faixa de validade.
 # p1-p99 em vez de min-max para que UMA referencia atipica nao abra o portao.
@@ -180,8 +201,19 @@ def parametros() -> dict:
             "percentis_de_tamanho": [PERCENTIL_BAIXO, PERCENTIL_ALTO]}
 
 
-def carregar_referencias(caminho) -> dict[str, list[str]]:
-    """{chave do alvo: [smiles]} do TSV de referencias.
+class Referencia(NamedTuple):
+    """Um ativo conhecido do alvo, como o arquivo de referencias o traz.
+
+    `molecula` e `pchembl` podem faltar (o arquivo publicado hoje nao tem a
+    coluna de pchembl): vazio e None, nunca zero -- zero afirmaria afinidade
+    nenhuma sobre um ativo que foi selecionado por ter pchembl >= 6."""
+    molecula: str
+    smiles: str
+    pchembl: float | None
+
+
+def _ler_referencias(caminho):
+    """Gera (chave do alvo, Referencia) do TSV de referencias.
 
     A chave e o `uniprot` da linha quando a coluna existe e esta preenchida, e
     o `alvo_chembl_id` quando nao -- a mesma ordem de preferencia de
@@ -189,12 +221,13 @@ def carregar_referencias(caminho) -> dict[str, list[str]]:
     da proteina e nao um rotulo. A decisao e por LINHA, nao por arquivo:
     complexo (sem acesso unico) e proteina convivem no mesmo arquivo.
 
-    A coluna e opcional porque o arquivo publicado hoje nao a tem, e perder a
-    leitura dele seria trocar uma melhoria de join por uma regressao.
+    As colunas `uniprot`, `molecula_chembl_id` e `pchembl` sao opcionais
+    porque o arquivo publicado hoje nao tem todas, e perder a leitura dele
+    seria trocar uma melhoria por uma regressao.
 
-    Erro explicito quando o arquivo nao existe ou nao tem as colunas: a
-    alternativa seria devolver vazio, toda zona sairia `indeterminado` e o
-    ranqueamento pareceria ter medido o dominio sem ter medido.
+    Este e o UNICO lugar que le o arquivo: as duas projecoes publicas saem
+    daqui, ou a zona e o vizinho poderiam falar de alvos diferentes na mesma
+    linha.
     """
     import csv
     from pathlib import Path
@@ -202,7 +235,6 @@ def carregar_referencias(caminho) -> dict[str, list[str]]:
     p = Path(caminho)
     if not p.is_file():
         raise OSError(f"referencias de alvo nao encontradas: {p}")
-    por_alvo: dict[str, list[str]] = {}
     with open(p, encoding="utf-8", newline="") as fh:
         leitor = csv.reader(fh, delimiter="\t")
         cabecalho = next(leitor, None)
@@ -216,17 +248,55 @@ def carregar_referencias(caminho) -> dict[str, list[str]]:
             raise ValueError(
                 f"{p}: precisa das colunas alvo_chembl_id e smiles; "
                 f"achei {nomes}") from None
-        i_uniprot = nomes.index("uniprot") if "uniprot" in nomes else None
+
+        def indice(nome):
+            return nomes.index(nome) if nome in nomes else None
+
+        i_uniprot = indice("uniprot")
+        i_molecula = indice("molecula_chembl_id")
+        i_pchembl = indice("pchembl")
+
+        def celula(linha, i):
+            return linha[i].strip() if i is not None and len(linha) > i else ""
+
         for linha in leitor:
             if len(linha) <= max(i_alvo, i_smiles):
                 continue
             alvo, smiles = linha[i_alvo].strip(), linha[i_smiles].strip()
-            if i_uniprot is not None and len(linha) > i_uniprot:
-                alvo = linha[i_uniprot].strip() or alvo
-            if alvo and smiles:
-                por_alvo.setdefault(alvo, []).append(smiles)
+            alvo = celula(linha, i_uniprot) or alvo
+            if not (alvo and smiles):
+                continue
+            try:
+                pchembl = float(celula(linha, i_pchembl))
+            except ValueError:
+                pchembl = None
+            yield alvo, Referencia(celula(linha, i_molecula), smiles, pchembl)
+
+
+def carregar_referencias(caminho) -> dict[str, list[str]]:
+    """{chave do alvo: [smiles]} -- o eixo de dominio, que so precisa da
+    estrutura.
+
+    Erro explicito quando o arquivo nao existe ou nao tem as colunas: a
+    alternativa seria devolver vazio, toda zona sairia `indeterminado` e o
+    ranqueamento pareceria ter medido o dominio sem ter medido.
+    """
+    por_alvo: dict[str, list[str]] = {}
+    for alvo, ref in _ler_referencias(caminho):
+        por_alvo.setdefault(alvo, []).append(ref.smiles)
     if not por_alvo:
-        raise ValueError(f"{p}: nenhuma referencia utilizavel")
+        raise ValueError(f"{caminho}: nenhuma referencia utilizavel")
+    return por_alvo
+
+
+def carregar_referencias_detalhadas(caminho) -> dict[str, list[Referencia]]:
+    """{chave do alvo: [Referencia]} -- com a molecula e o pchembl, para poder
+    NOMEAR o vizinho mais proximo e dizer com que forca ele age ali."""
+    por_alvo: dict[str, list[Referencia]] = {}
+    for alvo, ref in _ler_referencias(caminho):
+        por_alvo.setdefault(alvo, []).append(ref)
+    if not por_alvo:
+        raise ValueError(f"{caminho}: nenhuma referencia utilizavel")
     return por_alvo
 
 
@@ -267,19 +337,25 @@ def preparar_referencias(por_alvo: dict[str, list[str]]) -> dict:
     gen = gerador()
     saida = {}
     for alvo, lista in por_alvo.items():
-        fps, tamanhos = [], []
-        for smiles in lista:
-            mol = Chem.MolFromSmiles(smiles or "")
+        fps, tamanhos, refs = [], [], []
+        for item in lista:
+            # Aceita SMILES cru (o eixo de dominio) e `Referencia` (com a
+            # molecula e o pchembl). Um preparador so, para que a zona e o
+            # vizinho nunca saiam de dois conjuntos diferentes de referencia.
+            ref = item if isinstance(item, Referencia) else Referencia(
+                "", item, None)
+            mol = Chem.MolFromSmiles(ref.smiles or "")
             if mol is None:
                 continue
             fps.append(gen.GetFingerprint(mol))
             tamanhos.append(mol.GetNumHeavyAtoms())
-        tamanhos.sort()
+            refs.append(ref)
+        ordenados = sorted(tamanhos)
         saida[alvo] = {
-            "fps": fps, "n": len(fps),
-            "tamanho": (_percentil(tamanhos, PERCENTIL_BAIXO),
-                        _percentil(tamanhos, PERCENTIL_ALTO))
-            if tamanhos else None}
+            "fps": fps, "n": len(fps), "refs": refs,
+            "tamanho": (_percentil(ordenados, PERCENTIL_BAIXO),
+                        _percentil(ordenados, PERCENTIL_ALTO))
+            if ordenados else None}
     return saida
 
 
@@ -291,10 +367,50 @@ def tamanho_de(smiles: str):
     return None if mol is None else mol.GetNumHeavyAtoms()
 
 
+def vizinhos(fingerprint, referencia: dict, k: int = 5) -> dict:
+    """O lado do LIGANTE da previsao, num calculo so.
+
+        sim_top5      a media das `k` maiores Tanimoto (o eixo do adendo 8)
+        similar_sim   a MAXIMA, que e de uma molecula so
+        mais_proximo  qual molecula e essa (vazio se o arquivo nao a nomeia)
+        pchembl       o pchembl DAQUELE vizinho (None se o arquivo nao o traz)
+
+    Um calculo so, e nao um para a zona e outro para a coluna: dois poderiam
+    divergir, e a linha diria `analogo` mostrando 0,05 ao lado.
+    """
+    vazio = {"sim_top5": None, "similar_sim": None, "mais_proximo": "",
+             "pchembl": None}
+    fps = referencia.get("fps") or []
+    if fingerprint is None or not fps:
+        return vazio
+    from rdkit import DataStructs
+    sims = DataStructs.BulkTanimotoSimilarity(fingerprint, list(fps))
+    refs = referencia.get("refs") or []
+    melhor = max(range(len(sims)), key=lambda i: sims[i])
+    ref = refs[melhor] if melhor < len(refs) else Referencia("", "", None)
+    maiores = sorted(sims, reverse=True)[:k]
+    return {"sim_top5": sum(maiores) / len(maiores),
+            "similar_sim": sims[melhor],
+            "mais_proximo": ref.molecula,
+            "pchembl": ref.pchembl}
+
+
+def analise_do_composto(fingerprint, tamanho, referencias: dict) -> dict:
+    """{chave do alvo: {zona, sim_top5, similar_sim, mais_proximo, pchembl}}.
+
+    A zona e o vizinho saem do MESMO `sim_top5`. A chave e a que
+    `_ler_referencias` usou -- UniProt quando havia, ID do ChEMBL quando nao.
+    """
+    saida = {}
+    for alvo, r in referencias.items():
+        v = vizinhos(fingerprint, r)
+        saida[alvo] = dict(v, zona=zona(
+            v["sim_top5"], r["n"], tamanho=tamanho,
+            faixa_de_tamanho=r["tamanho"]))
+    return saida
+
+
 def zonas_do_composto(fingerprint, tamanho, referencias: dict) -> dict:
-    """{chave do alvo: zona} para um composto, em todos os alvos com
-    referencia. A chave e a que `carregar_referencias` usou -- UniProt quando
-    havia, ID do ChEMBL quando nao."""
-    return {alvo: zona(sim_top5(fingerprint, r["fps"]), r["n"],
-                       tamanho=tamanho, faixa_de_tamanho=r["tamanho"])
-            for alvo, r in referencias.items()}
+    """{chave do alvo: zona} -- a projecao que ORDENA, derivada da analise."""
+    return {alvo: a["zona"] for alvo, a in
+            analise_do_composto(fingerprint, tamanho, referencias).items()}

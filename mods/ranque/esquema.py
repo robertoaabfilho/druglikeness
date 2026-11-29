@@ -19,7 +19,9 @@ COLUNAS_RANKING = [
     "alvo_previsto", "alvo_previsto_uniprot", "alvo_previsto_procedencia",
     "alvo_previsto_escore_associacao", "alvo_previsto_sintoma",
     "p_afirmativo", "valor_previsto", "p_negativo", "alvo_negativo",
-    "medida_sem_pchembl", "zona_dominio", "portao_aprovado",
+    "sim_top5", "similar_mais_proximo", "similar_sim", "similar_pchembl",
+    "medida_sem_pchembl", "zona_dominio", "previsto_auroc_da_zona",
+    "portao_aprovado",
     "portao_motivos", "observacao", "procedencia",
 ]
 # Cada canal leva o PROPRIO UniProt e a PROPRIA procedencia, porque a medida
@@ -85,6 +87,30 @@ COLUNAS_RANKING = [
 # numero sem partir texto, e nenhum dos dois entra no valor: um ensaio de 2021
 # e um de 1992 ordenam igual, e inventar um peso de recencia exigiria uma
 # constante que o dado nao calibra.
+#
+# O bloco do LIGANTE (`sim_top5`, `similar_mais_proximo`, `similar_sim`,
+# `similar_pchembl`) responde "por que esta previsao". `p_afirmativo = 0,41`
+# sozinho nao diz nada ao leitor: a previsao e leitura de similaridade com o
+# que ja se conhece do alvo, e o projeto JA calculava esse eixo para decidir a
+# zona (adendo 8) e jogava o numero fora -- nem a similaridade nem o vizinho
+# que a produziu chegavam a saida.
+#
+# `sim_top5` e a media das 5 maiores Tanimoto ECFP4 (o eixo calibrado);
+# `similar_sim` e a MAXIMA, de uma molecula so, que e a nomeada em
+# `similar_mais_proximo`; `similar_pchembl` e a forca com que AQUELA molecula
+# age no alvo. As quatro descrevem o alvo da previsao publicada, com a mesma
+# chave da zona, e saem do mesmo calculo.
+#
+# `previsto_auroc_da_zona` e a AUROC MEDIDA naquela zona (0,6819 em
+# `analogo`/`banda`, 0,4987 em `fora`). Vazia em `extrapolado` e
+# `indeterminado`, onde nao houve medicao: `extrapolado` ordena junto de `fora`
+# por decisao DECLARADA, e emprestar-lhe o 0,4987 publicaria declaracao como
+# medicao. Ela sai da mesma zona que a linha publica, nunca de um segundo
+# calculo.
+#
+# Nenhuma das cinco entra na ORDEM: primeiro a coluna, e so depois de medir e
+# que o lado do ligante poderia pesar -- o erro do canal negativo (0,806 era
+# numero de treino) foi exatamente o inverso disso.
 #
 # `zona_dominio` sai porque ela MUDA A ORDEM dentro da faixa prevista: sem a
 # coluna, duas linhas vizinhas com `p_afirmativo` em ordem invertida

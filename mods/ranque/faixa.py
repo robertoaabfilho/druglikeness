@@ -146,6 +146,12 @@ def _melhor(linhas, campo):
     return melhor_valor, melhor_linha
 
 
+def _ou_vazio(valor):
+    """None vira celula vazia. Nunca zero: zero afirmaria medida nula onde nao
+    houve medida -- a mesma regra do `p_negativo` indeterminado."""
+    return "" if valor is None else valor
+
+
 def _nome_do_alvo(linha) -> str:
     if linha is None:
         return ""
@@ -227,7 +233,8 @@ _DETALHE_DA_MEDIDA = {"medida_relacao": "relacao",
 
 def classificar(linhas: list[dict], *, p_negativo: float | None,
                 zona_por_alvo: dict | None = None,
-                associacao_por_alvo: dict | None = None) -> dict:
+                associacao_por_alvo: dict | None = None,
+                vizinho_por_alvo: dict | None = None) -> dict:
     """Faixa e valor de UM composto, a partir das linhas de evidencia dele.
 
     `p_negativo` e o agregado do canal negativo, ou None quando a execucao nao
@@ -249,6 +256,14 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
     combina-lo com `pchembl` exigiria uma constante que o dado nao calibra, e
     somar um escore de associacao a uma afinidade medida poria duas grandezas
     no mesmo numero.
+
+    `vizinho_por_alvo` mapeia chave do alvo -> o dicionario de
+    `dominio.vizinhos`: o LADO DO LIGANTE da previsao -- `sim_top5`, qual
+    conhecido do alvo e o mais parecido, quanto, e com que forca ele age ali.
+    E a resposta a "por que esta previsao": `p = 0,41` sozinho nao diz nada ao
+    leitor, e o projeto ja calculava a similaridade para decidir a zona e
+    jogava o numero fora. Ele INFORMA e nao ordena -- primeiro a coluna, e so
+    depois de medir e que ela poderia pesar.
 
     Os DOIS canais saem sempre
     --------------------------
@@ -292,7 +307,10 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
                  "medida_n_ensaios": "",
                  "alvo_medido_escore_associacao": "", "alvo_medido_sintoma": "",
                  "alvo_previsto_escore_associacao": "",
-                 "alvo_previsto_sintoma": ""}
+                 "alvo_previsto_sintoma": "",
+                 "sim_top5": "", "similar_mais_proximo": "",
+                 "similar_sim": "", "similar_pchembl": "",
+                 "previsto_auroc_da_zona": ""}
 
     faixa_medida = pchembl = linha_medida = None
     for faixa in ("1a", "1b"):
@@ -348,6 +366,19 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
         escore, sintoma = _associacao(linha, associacao_por_alvo)
         resultado.update(alvo_previsto_escore_associacao=escore,
                          alvo_previsto_sintoma=sintoma)
+        # O lado do ligante, no MESMO alvo da previsao escolhida, e com a
+        # mesma chave da zona -- as duas vem do mesmo `sim_top5`.
+        vizinho = (vizinho_por_alvo or {}).get(chave_alvo) or {}
+        resultado.update(
+            sim_top5=_ou_vazio(vizinho.get("sim_top5")),
+            similar_sim=_ou_vazio(vizinho.get("similar_sim")),
+            similar_mais_proximo=vizinho.get("mais_proximo") or "",
+            similar_pchembl=_ou_vazio(vizinho.get("pchembl")),
+            # UMA fonte: a AUROC sai da zona que esta linha publica. Se
+            # pudesse discordar dela, a linha diria azar mostrando
+            # habilidade ao lado.
+            previsto_auroc_da_zona=_ou_vazio(
+                dominio.auroc_da_zona(resultado["zona_dominio"])))
         break
 
     # A faixa e o valor que ORDENAM: o canal medido manda quando existe.

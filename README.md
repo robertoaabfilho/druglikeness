@@ -492,6 +492,53 @@ proteínas diferentes — na morfina, medida no OPRM1 (`P35372`, da lista) e
 previsão no SERT (`P31645`, vindo da doença). `alvo_uniprot` e
 `alvo_procedencia` repetem o canal que decidiu a faixa.
 
+#### Por que esta previsão: o lado do ligante
+
+`p_afirmativo = 0,41` não diz nada ao leitor. A previsão é leitura de
+similaridade com o que já se conhece do alvo, e o projeto **já calculava** esse
+eixo para decidir a zona (adendo 8) e jogava o número fora: nem a similaridade
+nem o vizinho que a produziu chegavam à saída.
+
+| coluna | o que diz |
+|---|---|
+| `sim_top5` | média das 5 maiores Tanimoto ECFP4 aos ativos conhecidos do alvo — o eixo calibrado |
+| `similar_mais_proximo` | **qual** conhecido é o mais parecido |
+| `similar_sim` | quanto (a máxima, de uma molécula só — `sim_top5` é média) |
+| `similar_pchembl` | com que força **aquela** molécula age naquele alvo |
+| `previsto_auroc_da_zona` | a AUROC **medida** naquela zona |
+
+As cinco descrevem o alvo da previsão publicada, com a mesma chave da zona, e
+saem de **um cálculo só**: dois (um para a zona, outro para a coluna) poderiam
+divergir, e a linha diria `analogo` mostrando 0,05 ao lado.
+
+`previsto_auroc_da_zona` sai **só onde foi medida**: 0,6819 em `analogo`/`banda`
+e 0,4987 em `fora`. Vazia em `extrapolado` e `indeterminado` — `extrapolado`
+ordena junto de `fora` por decisão *declarada* (ali a similaridade é enganosa,
+não baixa), e emprestar-lhe o 0,4987 publicaria declaração como medição.
+
+**Nenhuma das cinco entra na ordem.** Primeiro a coluna; só depois de medir é
+que o lado do ligante poderia pesar — o erro do canal negativo (0,806 era número
+de treino) foi exatamente o inverso disso.
+
+`similar_pchembl` exige a coluna `pchembl` em `referencias_alvo.tsv`, que a
+coleta original não guardou (ela filtrava `pchembl >= 6` e descartava o valor).
+`mods/anotar_pchembl.py` a acrescenta por junção em (alvo, molécula) e **só
+isso**: recoletar o arquivo mudaria o conjunto de linhas, e a contagem por alvo
+é o que decide `indeterminado` em `dominio.MIN_REFERENCIAS` — linha a mais ou a
+menos mudaria zonas e, por elas, a ordem do ranking, de carona numa mudança que
+era para ser de coluna. O script levanta erro se o conjunto de linhas não sair
+idêntico.
+
+```bash
+python -m mods.anotar_pchembl dados/referencias_alvo.tsv
+```
+
+A paginação por offset do ChEMBL **não é estável sem ordenação**: a primeira
+execução real deixou 2.631 das 5.790 linhas de CHEMBL233 vazias enquanto o par
+existia na API (CHEMBL100574, Ki 6,64, ensaio B), e a célula vazia não reclamava
+de nada. Daí `order_by=molecule_chembl_id` na consulta em lote **e** repescagem
+par a par do que o lote não trouxer, que é consulta exata.
+
 #### `alvo_pdb`: derivado do UniProt, com cache próprio
 
 A identidade do alvo é o **UniProt**; o PDB é derivado dela, pode ser vazio
