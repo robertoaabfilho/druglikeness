@@ -14,7 +14,8 @@ from mods.ranquear import (NOME_LISTA, NOME_MANIFESTO, NOME_NAO_RANQUEADOS,
 COLUNAS_EVID = ["ligante", "ligante_inchikey_parental", "ligante_chembl_id",
                 "alvo_uniprot",
                 "alvo_chembl_id", "alvo", "organismo", "origem_alvo",
-                "tipo_evidencia", "valor", "unidade", "pchembl",
+                "tipo_evidencia", "relacao", "atividade_relatada",
+                "valor", "unidade", "pchembl", "documento", "ano",
                 "n_moleculas_treino", "no_modelo", "procedencia"]
 COLUNAS_PORTAO = ["ligante", "ligante_inchikey_parental", "aprovado",
                   "motivos", "politica"]
@@ -1103,3 +1104,42 @@ def test_o_manifesto_conta_a_lista_completa(tmp_path):
     assert contagens["na_lista"] == len(_ler(destino / NOME_LISTA)) == 2
     assert contagens["na_lista"] == (contagens["ranqueados"]
                                     + contagens["nao_ranqueados"])
+
+
+def test_a_lista_publica_o_detalhe_da_medida(tmp_path):
+    """As quatro colunas da medida chegam ao produto.
+
+    `pchembl` sozinho nao e auditavel: quem le a lista precisa do que o ensaio
+    relatou, da relacao, de quantos ensaios sustentam o numero e do documento
+    com o ano."""
+    evid = _evidencias(tmp_path, [
+        _ev("morfina", "A" * 27, pchembl="8.9", relacao="=",
+            atividade_relatada="Ki = 1.2 nM", documento="CHEMBL1127892",
+            ano="2011"),
+        _ev("morfina", "A" * 27, pchembl="8.1", relacao="=",
+            atividade_relatada="Ki = 8 nM", documento="CHEMBL998",
+            ano="1998")])
+    lig = _ligantes_dom(tmp_path, [("morfina", "A" * 27, _MORFINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--ligantes", lig, "--sem-canal-negativo"]) == 0
+    linha = _ler(destino / NOME_LISTA)[0]
+    assert linha["pchembl"] == "8.9"
+    assert linha["medida_relacao"] == "="
+    assert linha["medida_relatada"] == "Ki = 1.2 nM"
+    assert linha["medida_documento"] == "CHEMBL1127892"
+    assert linha["medida_ano"] == "2011"
+    assert linha["medida_n_ensaios"] == "2"
+
+
+def test_composto_sem_medida_sai_com_o_detalhe_vazio(tmp_path):
+    evid = _evidencias(tmp_path, [
+        _ev("prevista", "B" * 27, tipo_evidencia="predito", pchembl="",
+            valor="0.7")])
+    lig = _ligantes_dom(tmp_path, [("prevista", "B" * 27, _CAFEINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--ligantes", lig, "--sem-canal-negativo"]) == 0
+    linha = _ler(destino / NOME_LISTA)[0]
+    assert linha["medida_relatada"] == ""
+    assert linha["medida_n_ensaios"] == ""

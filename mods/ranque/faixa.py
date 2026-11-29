@@ -154,6 +154,36 @@ def _nome_do_alvo(linha) -> str:
     return f"{id_alvo} {nome}".strip() if id_alvo else nome
 
 
+def _identidade_do_alvo(linha) -> tuple:
+    """Identidade da PROTEINA numa linha de evidencia, em tres niveis.
+
+    A mesma ordem de `entrada._identidade` e de `dominio.carregar_referencias`:
+    UniProt, ID do ChEMBL, nome+organismo. As tres tem de concordar, ou o join
+    erra em silencio. Aqui ela serve para CONTAR os ensaios do par publicado:
+    sem o nivel 1, o mesmo gene rotulado por dois IDs do ChEMBL contaria como
+    dois pares de um ensaio em vez de um par de dois.
+    """
+    uniprot = (linha.get("alvo_uniprot") or "").strip()
+    if uniprot:
+        return ("uniprot", uniprot)
+    id_alvo = (linha.get("alvo_chembl_id") or "").strip()
+    if id_alvo:
+        return ("id", id_alvo)
+    return ("nome", (linha.get("alvo") or "").strip().casefold(),
+            (linha.get("organismo") or "").strip().casefold())
+
+
+# O que a medida publicada DIZ, alem de quanto ela vale. `pchembl` sozinho nao
+# e auditavel: falta o que o ensaio relatou, em que relacao (`>` e um limite,
+# nao uma forca), de que documento e de que ano. As quatro primeiras descrevem
+# a MESMA linha que deu o `pchembl` -- colar o texto de um ensaio no numero de
+# outro seria citacao falsa.
+_DETALHE_DA_MEDIDA = {"medida_relacao": "relacao",
+                      "medida_relatada": "atividade_relatada",
+                      "medida_documento": "documento",
+                      "medida_ano": "ano"}
+
+
 def classificar(linhas: list[dict], *, p_negativo: float | None,
                 zona_por_alvo: dict | None = None) -> dict:
     """Faixa e valor de UM composto, a partir das linhas de evidencia dele.
@@ -205,7 +235,12 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
                  "alvo_uniprot": "", "alvo_procedencia": "",
                  "alvo_medido_uniprot": "", "alvo_medido_procedencia": "",
                  "alvo_previsto_uniprot": "", "alvo_previsto_procedencia": "",
-                 "veredito": VEREDITO_SEM_EVIDENCIA, "veredito_motivo": ""}
+                 "veredito": VEREDITO_SEM_EVIDENCIA, "veredito_motivo": "",
+                 "medida_relacao": "", "medida_relatada": "",
+                 "medida_documento": "", "medida_ano": "",
+                 # Vazio e nao 0: a contagem so existe se houver medida, e um
+                 # zero numa coluna de contagem convida a somar.
+                 "medida_n_ensaios": ""}
 
     faixa_medida = pchembl = linha_medida = None
     for faixa in ("1a", "1b"):
@@ -217,6 +252,15 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
                 alvo_medido_uniprot=(linha.get("alvo_uniprot") or "").strip(),
                 alvo_medido_procedencia=procedencia_do_alvo(
                     linha.get("origem_alvo")))
+            resultado.update(
+                {coluna: (linha.get(campo) or "").strip()
+                 for coluna, campo in _DETALHE_DA_MEDIDA.items()})
+            # Conta sobre TODAS as linhas medidas do mesmo alvo, inclusive de
+            # sub-faixa diferente e inclusive a sem `pchembl` comparavel: ela
+            # foi um ensaio. O que ela nao faz e ordenar.
+            identidade = _identidade_do_alvo(linha)
+            resultado["medida_n_ensaios"] = sum(
+                1 for l in medidas if _identidade_do_alvo(l) == identidade)
             break
 
     faixa_prevista = valor_previsto = linha_prevista = None

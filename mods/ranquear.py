@@ -849,6 +849,11 @@ def main(argv=None) -> int:
                     "p_afirmativo": _texto(resultado["p_afirmativo"]),
                     "valor_previsto": _texto(resultado["valor_previsto"]),
                     "pchembl": _texto(resultado["pchembl"]),
+                    "medida_relacao": resultado["medida_relacao"],
+                    "medida_relatada": resultado["medida_relatada"],
+                    "medida_n_ensaios": resultado["medida_n_ensaios"],
+                    "medida_documento": resultado["medida_documento"],
+                    "medida_ano": resultado["medida_ano"],
                     "p_negativo": (INDETERMINADO if p_negativo is None
                                    else _texto(p_negativo)),
                     "alvo_negativo": alvo_negativo,

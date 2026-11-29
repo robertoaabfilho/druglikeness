@@ -12,7 +12,8 @@ COLUNAS_RANKING = [
     "alvo_uniprot", "alvo", "alvo_procedencia", "faixa", "valor",
     "veredito", "veredito_motivo",
     "alvo_medido", "alvo_medido_uniprot", "alvo_medido_procedencia",
-    "pchembl",
+    "pchembl", "medida_relacao", "medida_relatada", "medida_n_ensaios",
+    "medida_documento", "medida_ano",
     "alvo_previsto", "alvo_previsto_uniprot", "alvo_previsto_procedencia",
     "p_afirmativo", "valor_previsto", "p_negativo", "alvo_negativo",
     "medida_sem_pchembl", "zona_dominio", "portao_aprovado",
@@ -42,6 +43,21 @@ COLUNAS_RANKING = [
 # DIFERENTES -- a medida pode estar num alvo e a previsao noutro --, e um
 # escore sem o alvo responsavel nao e auditavel. `alvo` repete o que decidiu a
 # faixa, para quem le so uma coluna.
+#
+# O bloco `medida_*` diz o que a medida AFIRMA, e nao so quanto ela vale.
+# `pchembl = 8,9` nao e auditavel sozinho: `medida_relacao` separa "age com
+# esta forca" (`=`) de "nao se mediu abaixo daqui" (`>`), `medida_relatada` traz
+# o texto do ensaio como o ChEMBL o publica, `medida_documento` e `medida_ano`
+# dao a citacao, e `medida_n_ensaios` diz se o numero vem de um ensaio ou de
+# doze. As quatro primeiras descrevem a MESMA linha que deu o `pchembl`
+# publicado; colar o texto de um ensaio no numero de outro seria citacao falsa.
+# `medida_n_ensaios` e a unica agregacao, porque a pergunta dele ("quantas
+# vezes isto foi medido") nao cabe numa linha so.
+#
+# `medida_ano` sai separado de `medida_documento` para poder ser lido como
+# numero sem partir texto, e nenhum dos dois entra no valor: um ensaio de 2021
+# e um de 1992 ordenam igual, e inventar um peso de recencia exigiria uma
+# constante que o dado nao calibra.
 #
 # `zona_dominio` sai porque ela MUDA A ORDEM dentro da faixa prevista: sem a
 # coluna, duas linhas vizinhas com `p_afirmativo` em ordem invertida

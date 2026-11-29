@@ -492,6 +492,31 @@ proteínas diferentes — na morfina, medida no OPRM1 (`P35372`, da lista) e
 previsão no SERT (`P31645`, vindo da doença). `alvo_uniprot` e
 `alvo_procedencia` repetem o canal que decidiu a faixa.
 
+#### O que a medida afirma, e não só quanto ela vale
+
+`pchembl = 8,9` não é auditável sozinho. Cinco colunas descrevem a medida
+publicada:
+
+| coluna | o que diz |
+|---|---|
+| `medida_relacao` | `=` é força medida; `>` é limite — "não se mediu abaixo daqui" |
+| `medida_relatada` | o texto do ensaio como o ChEMBL publica (`Ki = 1.2 nM`) |
+| `medida_n_ensaios` | quantas medidas sustentam o número, no mesmo alvo |
+| `medida_documento` | o documento do ChEMBL, para a citação |
+| `medida_ano` | o ano, separado para poder ser lido como número |
+
+As quatro primeiras descrevem a **mesma linha** que deu o `pchembl` publicado —
+colar o texto de um ensaio no número de outro seria citação falsa.
+`medida_n_ensaios` é a única agregação, porque a pergunta dele não cabe numa
+linha só; ele conta pela identidade da proteína (UniProt, depois ChEMBL, depois
+nome+organismo — a mesma ordem dos outros joins da fase), senão o mesmo gene
+com dois rótulos do ChEMBL sairia como dois pares de um ensaio. Conta também a
+medida sem `pchembl` comparável, porque ela **foi** um ensaio; o que ela não faz
+é ordenar, e `medida_sem_pchembl` continua marcando o caso.
+
+Nada disso entra no valor: um ensaio de 2021 e um de 1992 ordenam igual, e um
+peso de recência exigiria uma constante que o dado não calibra. Quem lê decide.
+
 #### `veredito`: o que a linha autoriza
 
 Token discreto, nunca escore — um escore exigiria constantes que o dado não
