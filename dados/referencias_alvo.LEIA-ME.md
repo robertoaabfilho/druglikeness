@@ -5,17 +5,41 @@
 **referência de domínio**: é a distância estrutural a elas que decide se a
 previsão do modelo tem habilidade medida ou é azar (`mods/ranque/dominio.py`).
 
-| alvo | nome | referências |
-|---|---|---|
-| CHEMBL233 | receptor opioide mu | 5.790 |
-| CHEMBL228 | transportador de serotonina (SERT) | 4.434 |
-| CHEMBL4794 | TRPV1 | 3.085 |
-| CHEMBL222 | transportador de noradrenalina (NET) | 2.856 |
-| CHEMBL1904 | NMDA 2B | 1.549 |
-| CHEMBL1919 | canal de cálcio α2δ-1 | 373 |
-| CHEMBL2015 | NMDA 1 | 113 |
-| CHEMBL1845 | canal de sódio tipo 1 α | 67 |
-| CHEMBL3896 | canal de cálcio α2δ-2 | 19 |
+| alvo | UniProt | nome | referências |
+|---|---|---|---|
+| CHEMBL233 | P35372 | receptor opioide mu | 5.790 |
+| CHEMBL228 | P31645 | transportador de serotonina (SERT) | 4.434 |
+| CHEMBL4794 | Q8NER1 | TRPV1 | 3.085 |
+| CHEMBL222 | P23975 | transportador de noradrenalina (NET) | 2.856 |
+| CHEMBL1904 | Q13224 | NMDA 2B | 1.549 |
+| CHEMBL1919 | P54289 | canal de cálcio α2δ-1 | 373 |
+| CHEMBL2015 | Q05586 | NMDA 1 | 113 |
+| CHEMBL1845 | P35498 | canal de sódio tipo 1 α | 67 |
+| CHEMBL3896 | Q9NY47 | canal de cálcio α2δ-2 | 19 |
+
+## A chave do join é o `uniprot`, não o `alvo_chembl_id`
+
+A coluna `uniprot` é a **identidade do alvo**, e é por ela que
+`dominio.carregar_referencias` indexa quando ela está preenchida (recuo para
+`alvo_chembl_id` quando não, linha a linha — complexo e grupo não têm um acesso
+único que os represente). A mesma ordem de preferência vale em
+`entrada._identidade` e em `faixa.classificar`: **as três têm de concordar**.
+
+Os nove acessos acima foram resolvidos contra a API do ChEMBL
+(`target/{id}.json`, componente único), não digitados. Todos os nove alvos são
+de componente único e nenhum UniProt é compartilhado entre eles — para *estes*
+alvos a chave nova e a antiga dão o mesmo resultado. O ganho está em outro
+lugar: alvo declarado por **nome** em `alvos.txt` deixa de ter identidade
+própria e passa a cair na mesma chave de um declarado por ID quando é a mesma
+proteína, e o enriquecimento (Open Targets, Reactome), que é nativo de UniProt,
+casa sem conversão.
+
+**O descasamento de chave não levanta exceção.** Um `evidencias.tsv` gerado
+antes da coluna `alvo_uniprot` existir, lido junto com este arquivo, não casa
+nenhum alvo: toda zona sai `indeterminado` e o ranking fica igual ao de uma
+execução sem `--referencias-de-alvo`, sem nada reclamar — porque "sem medida de
+domínio" é estado legítimo. Por isso `ranquear._chaves_incompativeis` compara os
+dois espaços de chave e avisa quando eles não se cruzam.
 
 ## Procedência
 

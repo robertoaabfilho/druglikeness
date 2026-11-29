@@ -181,7 +181,16 @@ def parametros() -> dict:
 
 
 def carregar_referencias(caminho) -> dict[str, list[str]]:
-    """{alvo_chembl_id: [smiles]} do TSV de referencias.
+    """{chave do alvo: [smiles]} do TSV de referencias.
+
+    A chave e o `uniprot` da linha quando a coluna existe e esta preenchida, e
+    o `alvo_chembl_id` quando nao -- a mesma ordem de preferencia de
+    `entrada._identidade`, para que o join da zona de dominio use a identidade
+    da proteina e nao um rotulo. A decisao e por LINHA, nao por arquivo:
+    complexo (sem acesso unico) e proteina convivem no mesmo arquivo.
+
+    A coluna e opcional porque o arquivo publicado hoje nao a tem, e perder a
+    leitura dele seria trocar uma melhoria de join por uma regressao.
 
     Erro explicito quando o arquivo nao existe ou nao tem as colunas: a
     alternativa seria devolver vazio, toda zona sairia `indeterminado` e o
@@ -207,10 +216,13 @@ def carregar_referencias(caminho) -> dict[str, list[str]]:
             raise ValueError(
                 f"{p}: precisa das colunas alvo_chembl_id e smiles; "
                 f"achei {nomes}") from None
+        i_uniprot = nomes.index("uniprot") if "uniprot" in nomes else None
         for linha in leitor:
             if len(linha) <= max(i_alvo, i_smiles):
                 continue
             alvo, smiles = linha[i_alvo].strip(), linha[i_smiles].strip()
+            if i_uniprot is not None and len(linha) > i_uniprot:
+                alvo = linha[i_uniprot].strip() or alvo
             if alvo and smiles:
                 por_alvo.setdefault(alvo, []).append(smiles)
     if not por_alvo:
@@ -280,8 +292,9 @@ def tamanho_de(smiles: str):
 
 
 def zonas_do_composto(fingerprint, tamanho, referencias: dict) -> dict:
-    """{alvo_chembl_id: zona} para um composto, em todos os alvos com
-    referencia."""
+    """{chave do alvo: zona} para um composto, em todos os alvos com
+    referencia. A chave e a que `carregar_referencias` usou -- UniProt quando
+    havia, ID do ChEMBL quando nao."""
     return {alvo: zona(sim_top5(fingerprint, r["fps"]), r["n"],
                        tamanho=tamanho, faixa_de_tamanho=r["tamanho"])
             for alvo, r in referencias.items()}

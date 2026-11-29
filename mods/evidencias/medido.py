@@ -111,10 +111,17 @@ def _indexar_alvos(alvos, rotulos, resolver_alvo, problemas, avisos=None):
     for alvo in alvos:
         chembl_id = (alvo.get("alvo_chembl_id") or "").strip()
         nome, organismo, tipo = alvo.get("alvo", ""), alvo.get("organismo", ""), ""
+        # O UniProt pode chegar por dois caminhos independentes: anotado na
+        # leitura da entrada (`ler_alvos(resolver_uniprot=...)`) ou vindo do
+        # resolvedor desta etapa (`dados_do_alvo`, que ja o devolve). A coluna
+        # nao pode depender de qual deles trouxe o alvo, senao o join da zona
+        # de dominio casa so parte das linhas.
+        uniprot = (alvo.get("uniprot") or "").strip()
         if chembl_id:
             r = por_id.get(chembl_id)
             if r is not None:
                 nome, organismo, tipo = r["nome"], r["organismo"], r.get("tipo", "")
+                uniprot = uniprot or (r.get("uniprot") or "").strip()
             elif not (nome and organismo) and resolver_alvo is not None:
                 try:
                     achado = resolver_alvo(chembl_id)
@@ -123,6 +130,7 @@ def _indexar_alvos(alvos, rotulos, resolver_alvo, problemas, avisos=None):
                     continue
                 nome, organismo = achado["nome"], achado["organismo"]
                 tipo = achado.get("tipo", "")
+                uniprot = uniprot or (achado.get("uniprot") or "").strip()
         if not (nome and organismo):
             problemas.append(f"alvo {chembl_id or nome or '?'}: sem nome e organismo "
                              "para casar com o arquivo; nenhuma linha medida dele")
@@ -138,7 +146,8 @@ def _indexar_alvos(alvos, rotulos, resolver_alvo, problemas, avisos=None):
                 "usado uma vez so, para nao repetir cada ensaio medido dele")
             continue
         indice[chave] = {
-            "alvo_chembl_id": chembl_id, "alvo": nome, "organismo": organismo,
+            "alvo_chembl_id": chembl_id, "alvo_uniprot": uniprot,
+            "alvo": nome, "organismo": organismo,
             "tipo_alvo": tipo, "origem_alvo": alvo.get("origem_alvo", "")}
     return indice
 
@@ -238,6 +247,7 @@ def linhas_medidas(caminho_csv: str, ligantes: list[dict], alvos: list[dict], *,
                 "ligante_chembl_id": id_lig,
                 "correspondencia_ligante": corresp,
                 "alvo_chembl_id": alvo["alvo_chembl_id"],
+                "alvo_uniprot": alvo["alvo_uniprot"],
                 "alvo": alvo["alvo"],
                 "organismo": alvo["organismo"],
                 "tipo_alvo": alvo["tipo_alvo"],

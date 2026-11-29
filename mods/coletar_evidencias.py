@@ -188,7 +188,23 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         ligantes, p_lig = ler_ligantes(args.ligantes, args.limite)
-        alvos, p_alvo = ler_alvos(args.alvos)
+        # O UniProt e a identidade do alvo (ver `entrada._identidade`). Ele
+        # exige rede, logo so e resolvido quando a execucao tem rede: com
+        # `--sem-rede` a identidade cai para o ID do ChEMBL, que e o que
+        # funcionava antes desta coluna existir. O cache e o mesmo da etapa,
+        # e `dados_do_alvo` pede a MESMA url, logo nao ha requisicao extra.
+        if args.sem_rede:
+            alvos, p_alvo = ler_alvos(args.alvos)
+        else:
+            def _uniprot_do_alvo(alvo):
+                ident = (alvo.get("alvo_chembl_id") or "").strip()
+                if not ident:
+                    return None     # alvo dado por nome: sem ID nao ha o que pedir
+                return chembl_mod.dados_do_alvo(
+                    ident, obter_json=cache.obter_json).get("uniprot") or None
+
+            alvos, p_alvo = ler_alvos(args.alvos,
+                                      resolver_uniprot=_uniprot_do_alvo)
         sintomas = ler_sintomas(args.sintomas)
     except (OSError, UnicodeDecodeError) as e:
         print(f"[erro] nao foi possivel ler a entrada: {e}", file=sys.stderr)
@@ -296,6 +312,30 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, RuntimeError, ValueError, VersaoIndeterminada) as e:
         print(f"[erro] cache de rede: {e}", file=sys.stderr)
         return SAIDA_ERRO
+
+    # A identidade do alvo e o UniProt (ver `entrada._identidade`), e resolve-lo
+    # precisa de rede -- logo NAO pode acontecer na leitura da entrada, que roda
+    # antes do cache de proposito: entrada vazia, coluna faltando e organismo
+    # ausente tem de virar erro sem gastar requisicao. O refino vem aqui, com o
+    # cache em maos, e `dados_do_alvo` pede a MESMA url do nome do alvo, logo
+    # nao ha requisicao extra. Sem rede a identidade fica no ID do ChEMBL, que
+    # e o que funcionava antes desta coluna existir.
+    if cache is not None:
+        from mods.evidencias import chembl as _chembl
+        from mods.evidencias.entrada import reidentificar_alvos
+
+        def _uniprot_do_alvo(alvo):
+            ident = (alvo.get("alvo_chembl_id") or "").strip()
+            if not ident:
+                return None   # alvo dado por nome: sem ID nao ha o que pedir
+            return _chembl.dados_do_alvo(
+                ident, obter_json=cache.obter_json).get("uniprot") or None
+
+        problemas_de_identidade: list = []
+        alvos = reidentificar_alvos(alvos, _uniprot_do_alvo,
+                                    problemas_de_identidade)
+        _relatar("alvos", problemas_de_identidade)
+
     md5_ou_none = procedencia.md5_ou_none
     # O dispositivo entra no manifesto porque a GPU nao reproduz (36 de 312
     # colunas diferem entre duas execucoes de GPU, 0 de 312 na CPU). Esta

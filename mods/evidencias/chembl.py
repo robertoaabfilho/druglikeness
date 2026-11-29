@@ -213,5 +213,11 @@ def dados_do_alvo(chembl_id: str, *,
     alvo = obter_json(BASE + f"target/{quote(chembl_id)}.json")
     if not alvo.get("pref_name") or not alvo.get("organism"):
         raise RespostaInesperada(f"alvo {chembl_id}: resposta sem pref_name/organism")
+    # O UniProt sai da MESMA resposta que o nome, logo nao custa requisicao:
+    # `uniprot_do_alvo` pede exatamente esta url, e com cache o segundo pedido
+    # e acerto. Vazio (nao None) para que a coluna do TSV nao receba "None".
+    componentes = alvo.get("target_components") or []
+    acesso = (componentes[0].get("accession") or ""
+              if len(componentes) == 1 else "")
     return {"nome": alvo["pref_name"], "organismo": alvo["organism"],
-            "tipo": alvo.get("target_type") or ""}
+            "tipo": alvo.get("target_type") or "", "uniprot": acesso}

@@ -214,11 +214,51 @@ def _origem_do_alvo(linha: dict) -> str:
 
 
 def _identidade(alvo: dict):
-    """Como o alvo e reconhecido a jusante: pelo ID, ou pelo par
-    nome+organismo quando nao ha ID."""
+    """Como o alvo e reconhecido a jusante, em tres niveis de preferencia.
+
+    1. **UniProt**, quando resolvido. E o identificador da PROTEINA, e e o
+       mesmo que o Open Targets e o Reactome usam (`enriquecimento.py` indexa
+       candidato por `uniprot`), logo e por ele que as fontes casam sem
+       conversao. Com ele, o mesmo gene declarado por ID numa linha e por nome
+       noutra cai numa chave so.
+    2. **ID do ChEMBL**, quando nao houver UniProt. E o caso do complexo e do
+       grupo: `uniprot_do_alvo` nao devolve acesso para mais de um componente,
+       e inventar um seria dizer que o complexo E uma de suas proteinas.
+    3. **nome + organismo**, quando nao houver nenhum dos dois. Este nivel e
+       o unico onde o rotulo ainda e identidade, e e por isso que ele e o
+       ultimo: `pref_name` nao e unico no ChEMBL, logo dois rotulos do mesmo
+       gene se dobrariam aqui e a evidencia medida sairia partida entre eles.
+    """
+    if alvo.get("uniprot"):
+        return ("uniprot", alvo["uniprot"])
     if alvo["alvo_chembl_id"]:
         return ("id", alvo["alvo_chembl_id"])
     return ("nome", alvo["alvo"].casefold(), alvo["organismo"].casefold())
+
+
+def _anotar_uniprot(alvos: list[dict], resolver, problemas: list[Problema]) -> None:
+    """Preenche `uniprot` em cada alvo, se o resolvedor souber.
+
+    Falha de rede NAO derruba a etapa: o UniProt e anotacao de identidade, e
+    sem ele o ID continua servindo (nivel 2 de `_identidade`). Trocar uma
+    degradacao por uma parada custaria a execucao inteira por causa de uma
+    consulta que nem todo alvo precisa. O problema entra como aviso, para que
+    quem ler o relatorio saiba que a chave caiu de nivel."""
+    for alvo in alvos:
+        alvo.setdefault("uniprot", "")
+        if alvo["uniprot"]:
+            continue
+        try:
+            acesso = resolver(alvo)
+        except Exception as erro:
+            rotulo = (alvo["alvo_chembl_id"]
+                      or f"{alvo['alvo']} ({alvo['organismo']})")
+            problemas.append(Problema(
+                0, "alvo", f"uniprot de {rotulo} nao resolvido ({erro}); a "
+                "identidade deste alvo cai para o ID do ChEMBL ou para "
+                "nome+organismo", "aviso"))
+            continue
+        alvo["uniprot"] = (acesso or "").strip()
 
 
 def _deduplicar_alvos(alvos: list[dict], problemas: list[Problema]) -> list[dict]:
@@ -264,7 +304,31 @@ def _e_lista_de_alvos(caminho) -> bool:
     return False
 
 
-def _ler_lista_de_alvos(caminho) -> tuple[list[dict], list[Problema]]:
+def reidentificar_alvos(alvos: list[dict], resolver, problemas: list[Problema]
+                        ) -> list[dict]:
+    """Anota o UniProt e DEDUPLICA de novo, para uso depois da leitura.
+
+    A etapa 1 le e valida a entrada antes de abrir o cache de rede -- entrada
+    vazia, coluna faltando e organismo ausente tem de virar erro sem gastar
+    requisicao. Mas o UniProt precisa de rede. Entao a identidade e refinada
+    nesta segunda passada, quando o cache ja existe.
+
+    Deduplicar de novo nao e zelo: e o unico ponto em que o dobramento que so
+    o UniProt revela pode ser visto. `_deduplicar_alvos` e idempotente sobre
+    uma lista ja deduplicada por outra chave, logo chamar duas vezes nao
+    inventa aviso.
+
+    `resolver` None devolve a lista intacta, sem tocar em `problemas`: e o
+    caminho de `--sem-rede`.
+    """
+    if resolver is None:
+        return alvos
+    _anotar_uniprot(alvos, resolver, problemas)
+    return _deduplicar_alvos(alvos, problemas)
+
+
+def _ler_lista_de_alvos(caminho, *, resolver_uniprot=None
+                        ) -> tuple[list[dict], list[Problema]]:
     """'ID  # comentario' ou 'nome | organismo[, organismo]'; '#' comenta."""
     alvos: list[dict] = []
     problemas: list[Problema] = []
@@ -290,12 +354,22 @@ def _ler_lista_de_alvos(caminho) -> tuple[list[dict], list[Problema]]:
                           "origem_alvo": ORIGEM_PADRAO} for o in lista)
     if not alvos and not problemas:
         problemas.append(Problema(1, "arquivo", "arquivo vazio", "erro"))
+    if resolver_uniprot is not None:
+        return reidentificar_alvos(alvos, resolver_uniprot, problemas), problemas
     return _deduplicar_alvos(alvos, problemas), problemas
 
 
-def ler_alvos(caminho) -> tuple[list[dict], list[Problema]]:
+def ler_alvos(caminho, *, resolver_uniprot=None
+              ) -> tuple[list[dict], list[Problema]]:
+    """Alvos da entrada, deduplicados pela identidade de `_identidade`.
+
+    `resolver_uniprot(alvo) -> str | None` e opcional e o padrao e None: a
+    leitura de entrada continua PURA e offline, como a suite exige. Quando ele
+    e passado (a execucao normal passa a consulta do ChEMBL com cache), a
+    identidade sobe para o UniProt e alvos que sao a mesma proteina se dobram.
+    """
     if _e_lista_de_alvos(caminho):
-        return _ler_lista_de_alvos(caminho)
+        return _ler_lista_de_alvos(caminho, resolver_uniprot=resolver_uniprot)
     cabecalho, linhas, problemas = _ler_tabela(caminho)
     if cabecalho and "alvo_chembl_id" not in cabecalho and not _exigir(
             cabecalho, ["alvo", "organismo"], problemas):
@@ -319,6 +393,11 @@ def ler_alvos(caminho) -> tuple[list[dict], list[Problema]]:
         registro.update(alvo_chembl_id=chembl_id, alvo=nome, organismo=organismo,
                         origem_alvo=_origem_do_alvo(linha))
         alvos.append(registro)
+    # Anotar ANTES de deduplicar: a chave de dobramento e a identidade, e e o
+    # UniProt que revela que dois rotulos sao a mesma proteina. Deduplicar
+    # primeiro deixaria passar justamente o caso que a mudanca conserta.
+    if resolver_uniprot is not None:
+        return reidentificar_alvos(alvos, resolver_uniprot, problemas), problemas
     return _deduplicar_alvos(alvos, problemas), problemas
 
 

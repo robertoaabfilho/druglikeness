@@ -514,8 +514,34 @@ def _canal_por_composto(modelo, compostos, smiles_por_composto,
     return resultado, sem_fingerprint
 
 
+def _chaves_incompativeis(chaves_de_referencia: set, chaves_das_linhas: set) -> bool:
+    """As duas tabelas estao indexadas por identidades que nao se cruzam?
+
+    A zona de dominio e um JOIN entre `referencias_alvo.tsv` e as linhas
+    previstas de `evidencias.tsv`, e desde que a identidade do alvo virou o
+    UniProt as duas pontas tem de concordar sobre a chave. Quando nao
+    concordam, o join nao levanta excecao: ele nao casa nada, toda zona sai
+    `indeterminado`, `dominio.ordem` trata indeterminado como neutro e o
+    ranking sai igual ao de antes da zona existir. O resultado parece uma
+    execucao sem medida de dominio, que e um estado LEGITIMO -- e por isso
+    nada reclama sozinho.
+
+    O caso concreto: `evidencias.tsv` gerado antes da coluna `alvo_uniprot`
+    existir, lido junto com um `referencias_alvo.tsv` que ja traz `uniprot`.
+    Os dois arquivos sao versionados em lugares diferentes, logo o
+    descasamento e esperavel.
+
+    Vazio de qualquer lado NAO e incompatibilidade: sem referencia a zona nem
+    e calculada, e sem linha prevista nao ha nada a casar.
+    """
+    if not chaves_de_referencia or not chaves_das_linhas:
+        return False
+    return not (chaves_de_referencia & chaves_das_linhas)
+
+
 def _zonas_por_composto(compostos, smiles_por_composto, referencias):
-    """{inchikey: {alvo_chembl_id: zona}}.
+    """{inchikey: {chave do alvo: zona}}. A chave e a de
+    `dominio.carregar_referencias`: UniProt quando havia, ID quando nao.
 
     So para composto que TEM linha prevista: a faixa medida nao olha o
     dominio, e calcular a similaridade dela seria trabalho jogado fora --
@@ -652,12 +678,31 @@ def main(argv=None) -> int:
         sem_fingerprint = 0
         sem_fingerprint_dominio = 0
         if args.referencias_de_alvo:
-            referencias = dominio.preparar_referencias(
-                dominio.carregar_referencias(args.referencias_de_alvo))
+            por_alvo = dominio.carregar_referencias(args.referencias_de_alvo)
+            referencias = dominio.preparar_referencias(por_alvo)
             zonas, sem_fingerprint_dominio = _zonas_por_composto(
                 compostos,
                 {k: smiles for k, (_, smiles) in ligantes_de_entrada.items()},
                 referencias)
+            # Ver `_chaves_incompativeis`: o descasamento de chave nao levanta
+            # excecao, so apaga a zona em silencio. Entao ele e dito aqui.
+            chaves_das_linhas = {
+                ((l.get("alvo_uniprot") or "").strip()
+                 or (l.get("alvo_chembl_id") or "").strip())
+                for _, linhas in compostos.values() for l in linhas
+                if (l.get("tipo_evidencia") or "").strip() == TIPO_PREDITO}
+            chaves_das_linhas.discard("")
+            if _chaves_incompativeis(set(por_alvo), chaves_das_linhas):
+                print(
+                    "[AVISO] a zona de dominio nao casou NENHUM alvo: "
+                    f"{args.referencias_de_alvo} esta indexado por "
+                    f"{sorted(por_alvo)[:3]}... e as linhas previstas de "
+                    f"evidencias.tsv por {sorted(chaves_das_linhas)[:3]}.... "
+                    "Toda zona sai 'indeterminado' e o ranking fica igual ao "
+                    "de uma execucao sem --referencias-de-alvo. Provavel "
+                    "causa: evidencias.tsv gerado antes da coluna "
+                    "alvo_uniprot existir; regere a etapa 1.",
+                    file=sys.stderr)
         if modelo is not None:
             ids, nomes = _alvos_afirmativos(args)
             canal, sem_fingerprint = _canal_por_composto(

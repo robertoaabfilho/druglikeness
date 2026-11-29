@@ -117,6 +117,9 @@ def linhas_preditas(ligantes: list[dict], alvos: list[dict], *, checkpoint: str,
         return
     indices = [i for i, _ in pares]
     origens = {i: (a.get("origem_alvo") or "") for i, a in pares}
+    # As colunas do alvo na linha prevista vem do ROTULO do modelo, mas o
+    # UniProt foi resolvido para o registro do USUARIO; ele viaja no par.
+    uniprots = {i: (a.get("uniprot") or "").strip() for i, a in pares}
     # CPU EXPLICITA. Sem o argumento, `carregar_modelo` escolhe `cuda` quando
     # ha GPU -- e a GPU nao reproduz: medido na etapa 2, 36 de 312 colunas
     # diferem entre duas execucoes de GPU e 0 de 312 entre duas de CPU. Esta
@@ -163,6 +166,7 @@ def linhas_preditas(ligantes: list[dict], alvos: list[dict], *, checkpoint: str,
                     "ligante_inchikey_parental": lig.get("inchikey_parental", ""),
                     "ligante_chembl_id": lig.get("chembl_id", ""),
                     "alvo_chembl_id": r["chembl_id"],
+                    "alvo_uniprot": uniprots[i],
                     "alvo": r["nome"],
                     "organismo": r["organismo"],
                     "tipo_alvo": r["tipo"],
