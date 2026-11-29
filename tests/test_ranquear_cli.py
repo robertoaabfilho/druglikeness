@@ -1143,3 +1143,67 @@ def test_composto_sem_medida_sai_com_o_detalhe_vazio(tmp_path):
     linha = _ler(destino / NOME_LISTA)[0]
     assert linha["medida_relatada"] == ""
     assert linha["medida_n_ensaios"] == ""
+
+
+COLUNAS_ALVOS = ["alvo_chembl_id", "alvo", "organismo", "origem", "efo_id",
+                 "sintoma", "escore_associacao", "no_modelo"]
+
+
+def _alvos(tmp_path, linhas):
+    return _tsv(tmp_path / "alvos_enriquecidos.tsv", COLUNAS_ALVOS, linhas)
+
+
+def test_o_escore_de_associacao_chega_a_lista(tmp_path):
+    """O numero mais proximo da pergunta do usuario (este alvo esta ligado a
+    esta doenca?) era calculado na etapa 1 e nao aparecia em saida nenhuma."""
+    evid = _evidencias(tmp_path, [
+        _ev("prevista", "C" * 27, tipo_evidencia="predito", pchembl="",
+            valor="0.7", origem_alvo="open_targets")])
+    alvos = _alvos(tmp_path, [
+        {"alvo_chembl_id": "CHEMBL228", "alvo": "SERT",
+         "organismo": "Homo sapiens", "origem": "open_targets",
+         "efo_id": "EFO_0009430", "sintoma": "dor neuropatica",
+         "escore_associacao": "0.42", "no_modelo": "sim"}])
+    lig = _ligantes_dom(tmp_path, [("prevista", "C" * 27, _CAFEINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--alvos", alvos, "--ligantes", lig,
+                 "--sem-canal-negativo"]) == 0
+    linha = _ler(destino / NOME_LISTA)[0]
+    assert linha["alvo_previsto_escore_associacao"] == "0.42"
+    assert linha["alvo_previsto_sintoma"] == "dor neuropatica"
+
+
+def test_alvo_ligado_a_dois_sintomas_publica_o_maior_escore(tmp_path):
+    """Um alvo pode estar associado a varias doencas da lista do usuario. Sai
+    o maior, com o sintoma dele -- a media diluiria a associacao forte, e
+    somar escores de doencas diferentes somaria grandezas que nao se somam."""
+    evid = _evidencias(tmp_path, [
+        _ev("prevista", "C" * 27, tipo_evidencia="predito", pchembl="",
+            valor="0.7", origem_alvo="open_targets")])
+    alvos = _alvos(tmp_path, [
+        {"alvo_chembl_id": "CHEMBL228", "alvo": "SERT",
+         "organismo": "Homo sapiens", "origem": "open_targets",
+         "sintoma": "dor neuropatica", "escore_associacao": "0.42"},
+        {"alvo_chembl_id": "CHEMBL228", "alvo": "SERT",
+         "organismo": "Homo sapiens", "origem": "open_targets",
+         "sintoma": "depressao", "escore_associacao": "0.81"}])
+    lig = _ligantes_dom(tmp_path, [("prevista", "C" * 27, _CAFEINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--alvos", alvos, "--ligantes", lig,
+                 "--sem-canal-negativo"]) == 0
+    linha = _ler(destino / NOME_LISTA)[0]
+    assert linha["alvo_previsto_escore_associacao"] == "0.81"
+    assert linha["alvo_previsto_sintoma"] == "depressao"
+
+
+def test_sem_alvos_a_coluna_do_escore_existe_vazia(tmp_path):
+    """O cabecalho da saida nao muda conforme o argumento."""
+    evid = _evidencias(tmp_path, [_ev("morfina", "A" * 27)])
+    lig = _ligantes_dom(tmp_path, [("morfina", "A" * 27, _MORFINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--ligantes", lig, "--sem-canal-negativo"]) == 0
+    linha = _ler(destino / NOME_LISTA)[0]
+    assert linha["alvo_medido_escore_associacao"] == ""

@@ -492,6 +492,34 @@ proteínas diferentes — na morfina, medida no OPRM1 (`P35372`, da lista) e
 previsão no SERT (`P31645`, vindo da doença). `alvo_uniprot` e
 `alvo_procedencia` repetem o canal que decidiu a faixa.
 
+#### O escore de associação alvo-doença, que antes morria na etapa 1
+
+O Open Targets publica, por par alvo-doença, um escore de associação. A etapa 1
+já o escrevia em `alvos_enriquecidos.tsv`, e a fase 3 lia aquele arquivo apenas
+para saber **quais** alvos são afirmativos: o número mais próximo da pergunta do
+usuário — *este alvo está ligado a esta doença?* — não aparecia em saída
+nenhuma. Agora sai, com o sintoma a que se refere:
+
+`alvo_medido_escore_associacao` + `alvo_medido_sintoma`,
+`alvo_previsto_escore_associacao` + `alvo_previsto_sintoma`.
+
+**Um por canal, e não um só para o alvo que decidiu a faixa.** O escore é
+propriedade do alvo, e os dois canais podem ser proteínas diferentes; publicá-lo
+só no decisor apagaria justamente o caso mais útil — medida no alvo da *lista*
+(que não tem escore de doença, porque não veio do Open Targets) e previsão num
+alvo *da doença* (que tem). A coluna sairia vazia exatamente onde responde à
+pergunta.
+
+O sintoma sai junto porque `0,42` sem saber de que doença não é legível: a lista
+do usuário pode ter vários sintomas, e o escore é de um **par**. Alvo associado
+a várias doenças guarda o **maior**, com o sintoma dele — a média diluiria a
+associação forte, e somar escores de doenças diferentes somaria grandezas que
+não se somam (o mesmo motivo do `max` das faixas). Sem escore a célula fica
+vazia, nunca zero: zero afirmaria "nenhuma associação".
+
+Ele **informa e não ordena**: combiná-lo com `pchembl` exigiria uma constante
+que o dado não calibra.
+
 #### O que a medida afirma, e não só quanto ela vale
 
 `pchembl = 8,9` não é auditável sozinho. Cinco colunas descrevem a medida

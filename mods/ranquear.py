@@ -37,6 +37,7 @@ Codigos de saida
 """
 
 import argparse
+import math
 import sys
 from pathlib import Path
 from typing import Callable, NamedTuple
@@ -594,6 +595,57 @@ def _zonas_por_composto(compostos, smiles_por_composto, referencias):
     return zonas, sem_fingerprint
 
 
+def _associacao_por_alvo(caminho) -> dict:
+    """{chave do alvo: {"escore", "sintoma"}} de `alvos_enriquecidos.tsv`.
+
+    A etapa 1 ja calculava o `escore_associacao` do Open Targets -- o numero
+    mais proximo da pergunta do usuario (este alvo esta ligado a esta doenca?)
+    -- e nenhuma saida da fase 3 o publicava: este arquivo era lido so para
+    saber QUAIS alvos sao afirmativos.
+
+    Cada alvo entra sob TODAS as chaves que a linha permite (ID do ChEMBL e
+    nome+organismo; UniProt se o arquivo um dia tiver a coluna), porque a
+    linha de evidencia pode trazer uma identidade mais especifica do que este
+    arquivo tem. Quem procura e `faixa._chaves_do_alvo`, da mais especifica
+    para a menos.
+
+    Alvo associado a VARIAS doencas da lista guarda o MAIOR escore, com o
+    sintoma dele: a media diluiria a associacao forte, e somar escores de
+    doencas diferentes somaria grandezas que nao se somam -- o mesmo motivo do
+    `max` das faixas.
+    """
+    por_alvo: dict = {}
+    if not caminho:
+        return por_alvo
+    for linha in ler_tsv(caminho):
+        texto = (linha.get("escore_associacao") or "").strip()
+        try:
+            escore = float(texto)
+        except ValueError:
+            continue
+        if not math.isfinite(escore):
+            continue
+        achado = {"escore": texto, "sintoma": (linha.get("sintoma") or "").strip(),
+                  "_n": escore}
+        chaves = []
+        uniprot = ((linha.get("alvo_uniprot") or linha.get("uniprot") or "")
+                   .strip())
+        if uniprot:
+            chaves.append(("uniprot", uniprot))
+        id_alvo = (linha.get("alvo_chembl_id") or "").strip()
+        if id_alvo:
+            chaves.append(("id", id_alvo))
+        nome = (linha.get("alvo") or "").strip().casefold()
+        if nome:
+            chaves.append(("nome", nome,
+                           (linha.get("organismo") or "").strip().casefold()))
+        for chave_alvo in chaves:
+            anterior = por_alvo.get(chave_alvo)
+            if anterior is None or escore > anterior["_n"]:
+                por_alvo[chave_alvo] = achado
+    return por_alvo
+
+
 def _veredito(portao, inchikey) -> tuple[str, str]:
     if portao is None:
         return esquema.PORTAO_NAO_CONSULTADO, ""
@@ -745,6 +797,12 @@ def main(argv=None) -> int:
         print(f"[ERRO] {e}", file=sys.stderr)
         return SAIDA_ERRO
 
+    try:
+        associacao = _associacao_por_alvo(args.alvos)
+    except (OSError, ValueError) as e:
+        print(f"[ERRO] {e}", file=sys.stderr)
+        return SAIDA_ERRO
+
     ranqueados = []
     fora = []
     # `todos` alimenta `lista.tsv`, o produto. Ele acumula TODO composto, com o
@@ -772,7 +830,8 @@ def main(argv=None) -> int:
         # veredito saem de `classificar` sobre a lista VAZIA, e nao de
         # literais escritos aqui -- uma segunda definicao de "faixa 3"
         # divergiria da primeira no dia em que uma delas mudasse.
-        resultado = classificar([], p_negativo=None)
+        resultado = classificar([], p_negativo=None,
+                                associacao_por_alvo=associacao)
         _aplicar_veredito_do_portao(resultado, aprovado, motivos)
         todos.append((chave(resultado, inchikey), nome_de_entrada, inchikey,
                       resultado, aprovado, motivos, None, ""))
@@ -780,7 +839,8 @@ def main(argv=None) -> int:
     for inchikey, (nome, linhas) in compostos.items():
         p_negativo, alvo_negativo = canal.get(inchikey, (None, ""))
         resultado = classificar(linhas, p_negativo=p_negativo,
-                                zona_por_alvo=zonas.get(inchikey))
+                                zona_por_alvo=zonas.get(inchikey),
+                                associacao_por_alvo=associacao)
         aprovado, motivos = _veredito(portao, inchikey)
         _aplicar_veredito_do_portao(resultado, aprovado, motivos)
         todos.append((chave(resultado, inchikey), nome, inchikey, resultado,
@@ -842,10 +902,17 @@ def main(argv=None) -> int:
                     "alvo_medido_uniprot": resultado["alvo_medido_uniprot"],
                     "alvo_medido_procedencia":
                         resultado["alvo_medido_procedencia"],
+                    "alvo_medido_escore_associacao":
+                        resultado["alvo_medido_escore_associacao"],
+                    "alvo_medido_sintoma": resultado["alvo_medido_sintoma"],
                     "alvo_previsto": resultado["alvo_previsto"],
                     "alvo_previsto_uniprot": resultado["alvo_previsto_uniprot"],
                     "alvo_previsto_procedencia":
                         resultado["alvo_previsto_procedencia"],
+                    "alvo_previsto_escore_associacao":
+                        resultado["alvo_previsto_escore_associacao"],
+                    "alvo_previsto_sintoma":
+                        resultado["alvo_previsto_sintoma"],
                     "p_afirmativo": _texto(resultado["p_afirmativo"]),
                     "valor_previsto": _texto(resultado["valor_previsto"]),
                     "pchembl": _texto(resultado["pchembl"]),

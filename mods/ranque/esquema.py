@@ -12,9 +12,11 @@ COLUNAS_RANKING = [
     "alvo_uniprot", "alvo", "alvo_procedencia", "faixa", "valor",
     "veredito", "veredito_motivo",
     "alvo_medido", "alvo_medido_uniprot", "alvo_medido_procedencia",
+    "alvo_medido_escore_associacao", "alvo_medido_sintoma",
     "pchembl", "medida_relacao", "medida_relatada", "medida_n_ensaios",
     "medida_documento", "medida_ano",
     "alvo_previsto", "alvo_previsto_uniprot", "alvo_previsto_procedencia",
+    "alvo_previsto_escore_associacao", "alvo_previsto_sintoma",
     "p_afirmativo", "valor_previsto", "p_negativo", "alvo_negativo",
     "medida_sem_pchembl", "zona_dominio", "portao_aprovado",
     "portao_motivos", "observacao", "procedencia",
@@ -43,6 +45,21 @@ COLUNAS_RANKING = [
 # DIFERENTES -- a medida pode estar num alvo e a previsao noutro --, e um
 # escore sem o alvo responsavel nao e auditavel. `alvo` repete o que decidiu a
 # faixa, para quem le so uma coluna.
+#
+# `*_escore_associacao` e `*_sintoma` sao o escore de associacao alvo-doenca do
+# Open Targets, que a etapa 1 calculava e nenhuma saida da fase 3 publicava. Um
+# por CANAL, e nao um so para o alvo que decidiu a faixa: o escore e
+# propriedade do ALVO, e publica-lo so no decisor apagaria o caso mais util --
+# medida no alvo da LISTA (sem escore de doenca, porque nao veio do Open
+# Targets) e previsao num alvo da doenca (com escore). A coluna sairia vazia
+# exatamente onde responde a pergunta do usuario.
+#
+# O sintoma sai junto porque `0,42` sem saber de que doenca nao e legivel: a
+# lista do usuario pode ter varios sintomas, e o escore e de um PAR. Vazio e
+# nao zero quando nao ha escore -- zero afirmaria "nenhuma associacao".
+#
+# Ele INFORMA, nao ordena: combina-lo com `pchembl` exigiria uma constante que
+# o dado nao calibra.
 #
 # O bloco `medida_*` diz o que a medida AFIRMA, e nao so quanto ela vale.
 # `pchembl = 8,9` nao e auditavel sozinho: `medida_relacao` separa "age com

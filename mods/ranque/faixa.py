@@ -173,6 +173,47 @@ def _identidade_do_alvo(linha) -> tuple:
             (linha.get("organismo") or "").strip().casefold())
 
 
+def _chaves_do_alvo(linha) -> tuple:
+    """Todas as chaves por que o alvo da linha pode ser procurado, da mais
+    especifica para a menos.
+
+    `_identidade_do_alvo` devolve UMA chave, a melhor que a LINHA tem; aqui
+    sao todas, porque o mapa do outro lado do join pode estar indexado num
+    nivel diferente: `alvos_enriquecidos.tsv` nao tem coluna de UniProt, logo
+    um alvo com UniProt na linha de evidencia nunca casaria se a busca
+    parasse no nivel 1.
+    """
+    chaves = []
+    uniprot = (linha.get("alvo_uniprot") or "").strip()
+    if uniprot:
+        chaves.append(("uniprot", uniprot))
+    id_alvo = (linha.get("alvo_chembl_id") or "").strip()
+    if id_alvo:
+        chaves.append(("id", id_alvo))
+    nome = (linha.get("alvo") or "").strip().casefold()
+    if nome:
+        chaves.append(("nome", nome,
+                       (linha.get("organismo") or "").strip().casefold()))
+    return tuple(chaves)
+
+
+def _associacao(linha, mapa) -> tuple[str, str]:
+    """(escore, sintoma) do par alvo-doenca, ou ("", "").
+
+    Vazio e nao zero: zero afirmaria "nenhuma associacao", e o alvo que o
+    usuario declarou nao tem escore nenhum porque nao veio do Open Targets --
+    ausencia de dado nao e afirmacao. Mesma razao do `p_negativo`
+    indeterminado."""
+    if not mapa or linha is None:
+        return "", ""
+    for chave_alvo in _chaves_do_alvo(linha):
+        achado = mapa.get(chave_alvo)
+        if achado:
+            return (str(achado.get("escore") or ""),
+                    str(achado.get("sintoma") or ""))
+    return "", ""
+
+
 # O que a medida publicada DIZ, alem de quanto ela vale. `pchembl` sozinho nao
 # e auditavel: falta o que o ensaio relatou, em que relacao (`>` e um limite,
 # nao uma forca), de que documento e de que ano. As quatro primeiras descrevem
@@ -185,7 +226,8 @@ _DETALHE_DA_MEDIDA = {"medida_relacao": "relacao",
 
 
 def classificar(linhas: list[dict], *, p_negativo: float | None,
-                zona_por_alvo: dict | None = None) -> dict:
+                zona_por_alvo: dict | None = None,
+                associacao_por_alvo: dict | None = None) -> dict:
     """Faixa e valor de UM composto, a partir das linhas de evidencia dele.
 
     `p_negativo` e o agregado do canal negativo, ou None quando a execucao nao
@@ -200,6 +242,13 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
     compartilhar `pref_name`. Sem ele, a zona fica
     `indeterminado` e o ranking nao muda: a ausencia de medida de dominio nao
     pode virar punicao. Ver `dominio.py` para o que foi medido.
+
+    `associacao_por_alvo` mapeia chave do alvo -> {"escore", "sintoma"}: o
+    escore de associacao alvo-doenca do Open Targets, que a etapa 1 ja
+    calculava e nenhuma saida da fase 3 publicava. Ele INFORMA e nao ordena:
+    combina-lo com `pchembl` exigiria uma constante que o dado nao calibra, e
+    somar um escore de associacao a uma afinidade medida poria duas grandezas
+    no mesmo numero.
 
     Os DOIS canais saem sempre
     --------------------------
@@ -240,7 +289,10 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
                  "medida_documento": "", "medida_ano": "",
                  # Vazio e nao 0: a contagem so existe se houver medida, e um
                  # zero numa coluna de contagem convida a somar.
-                 "medida_n_ensaios": ""}
+                 "medida_n_ensaios": "",
+                 "alvo_medido_escore_associacao": "", "alvo_medido_sintoma": "",
+                 "alvo_previsto_escore_associacao": "",
+                 "alvo_previsto_sintoma": ""}
 
     faixa_medida = pchembl = linha_medida = None
     for faixa in ("1a", "1b"):
@@ -261,6 +313,9 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
             identidade = _identidade_do_alvo(linha)
             resultado["medida_n_ensaios"] = sum(
                 1 for l in medidas if _identidade_do_alvo(l) == identidade)
+            escore, sintoma = _associacao(linha, associacao_por_alvo)
+            resultado.update(alvo_medido_escore_associacao=escore,
+                             alvo_medido_sintoma=sintoma)
             break
 
     faixa_prevista = valor_previsto = linha_prevista = None
@@ -290,6 +345,9 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
                 linha.get("origem_alvo")),
             zona_dominio=(zona_por_alvo or {}).get(
                 chave_alvo, dominio.INDETERMINADO))
+        escore, sintoma = _associacao(linha, associacao_por_alvo)
+        resultado.update(alvo_previsto_escore_associacao=escore,
+                         alvo_previsto_sintoma=sintoma)
         break
 
     # A faixa e o valor que ORDENAM: o canal medido manda quando existe.
