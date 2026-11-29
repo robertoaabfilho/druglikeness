@@ -10,11 +10,21 @@ escritor, nao do nome da coluna, por isso nenhum nome aqui comeca com ele.
 COLUNAS_RANKING = [
     "posicao", "ligante", "smiles", "ligante_inchikey_parental",
     "alvo_uniprot", "alvo", "alvo_procedencia", "faixa", "valor",
-    "alvo_medido", "pchembl", "alvo_previsto", "p_afirmativo",
-    "valor_previsto", "p_negativo", "alvo_negativo",
+    "veredito", "veredito_motivo",
+    "alvo_medido", "alvo_medido_uniprot", "alvo_medido_procedencia",
+    "pchembl",
+    "alvo_previsto", "alvo_previsto_uniprot", "alvo_previsto_procedencia",
+    "p_afirmativo", "valor_previsto", "p_negativo", "alvo_negativo",
     "medida_sem_pchembl", "zona_dominio", "portao_aprovado",
     "portao_motivos", "observacao", "procedencia",
 ]
+# Cada canal leva o PROPRIO UniProt e a PROPRIA procedencia, porque a medida
+# pode estar num alvo e a previsao noutro -- na morfina, medida no OPRM1
+# (P35372, da lista) e previsao no SERT (P31645, vindo da doenca). Com um bloco
+# de alvo so, o UniProt do alvo previsto nao aparecia em coluna nenhuma: vinha
+# apenas dentro do texto de `alvo_previsto`, e uma lista lida por UniProt
+# perdia metade da informacao. `alvo_uniprot` e `alvo_procedencia` repetem o
+# canal que DECIDIU a faixa, para quem le so o bloco do decisor.
 # `p_afirmativo` e `pchembl` saem SEPARADAS, e cada uma recebe so a propria
 # procedencia: `pchembl` so medida, `p_afirmativo` so previsao. Uma coluna
 # "valor_bruto" unica poria as duas grandezas no mesmo lugar, que e exatamente

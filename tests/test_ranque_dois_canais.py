@@ -161,3 +161,75 @@ def test_sem_alvo_nenhum_a_procedencia_fica_vazia():
     r = classificar([], p_negativo=None)
     assert r["faixa"] == "3"
     assert r["alvo_uniprot"] == "" and r["alvo_procedencia"] == ""
+
+
+# ------------------------------------------------- uniprot e procedencia por canal
+def test_cada_canal_leva_o_proprio_uniprot_e_a_propria_procedencia():
+    """O caso que a guarda pega: a medida num alvo e a previsao noutro.
+
+    Com um bloco de alvo so, o UniProt do alvo previsto nao aparecia em coluna
+    nenhuma -- ele vinha so no texto de `alvo_previsto`. Uma lista lida por
+    UniProt perdia metade da informacao.
+    """
+    r = classificar([_med(8.2, alvo_uniprot="P35372", origem="usuario"),
+                     _prev(0.73, alvo_uniprot="P31645",
+                           origem="open_targets")], p_negativo=None)
+    assert r["alvo_medido_uniprot"] == "P35372"
+    assert r["alvo_previsto_uniprot"] == "P31645"
+    assert r["alvo_medido_procedencia"] == "lista"
+    assert r["alvo_previsto_procedencia"] == "doenca_sintoma"
+    # o bloco do decisor continua existindo, e repete o canal que decidiu
+    assert r["alvo_uniprot"] == "P35372"
+
+
+def test_canal_ausente_nao_inventa_uniprot():
+    r = classificar([_prev(0.73, alvo_uniprot="P31645")], p_negativo=None)
+    assert r["alvo_medido_uniprot"] == ""
+    assert r["alvo_medido_procedencia"] == ""
+    assert r["alvo_previsto_uniprot"] == "P31645"
+
+
+# ------------------------------------------------------------------ veredito
+def test_veredito_medido():
+    r = classificar([_med(8.2)], p_negativo=None)
+    assert r["veredito"] == "medido"
+    assert "medida" in r["veredito_motivo"]
+
+
+def test_veredito_previsto_confiavel_na_zona_com_habilidade():
+    """`analogo` e `banda` sao onde o modelo mediu AUROC 0,682."""
+    for zona in (dominio.ANALOGO, dominio.BANDA):
+        r = classificar([_prev(0.73)], p_negativo=None,
+                        zona_por_alvo={_ALVO_PREV: zona})
+        assert r["veredito"] == "previsto_confiavel", zona
+
+
+def test_veredito_previsto_incerto_na_zona_de_azar():
+    """`fora` e `extrapolado`: ali o modelo ficou em AUROC 0,499."""
+    for zona in (dominio.FORA, dominio.EXTRAPOLADO):
+        r = classificar([_prev(0.73)], p_negativo=None,
+                        zona_por_alvo={_ALVO_PREV: zona})
+        assert r["veredito"] == "previsto_incerto", zona
+
+
+def test_nao_saber_o_dominio_nao_e_o_mesmo_que_saber_que_e_azar():
+    """A regra do `_ORDEM`: `indeterminado` fica ENTRE os dois, logo tem
+    veredito PROPRIO. Colapsa-lo em `previsto_incerto` puniria o alvo por
+    falta de bibliografia -- o mesmo motivo pelo qual ele nao ordena com
+    `fora`."""
+    r = classificar([_prev(0.73)], p_negativo=None)   # sem zona nenhuma
+    assert r["zona_dominio"] == dominio.INDETERMINADO
+    assert r["veredito"] == "previsto_sem_dominio"
+
+
+def test_veredito_sem_evidencia():
+    r = classificar([], p_negativo=None)
+    assert r["faixa"] == "3" and r["veredito"] == "sem_evidencia"
+
+
+def test_a_medida_decide_o_veredito_mesmo_com_previsao_ruim():
+    """Evidencia medida nao e rebaixada pela zona da previsao do mesmo
+    composto -- a zona qualifica a previsao, nao a medida."""
+    r = classificar([_med(8.2), _prev(0.9)], p_negativo=None,
+                    zona_por_alvo={_ALVO_PREV: dominio.FORA})
+    assert r["veredito"] == "medido"

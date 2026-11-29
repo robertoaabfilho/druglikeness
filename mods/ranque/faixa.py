@@ -66,6 +66,35 @@ PROCEDENCIA_DO_ALVO = {
 }
 
 
+# Veredito de aplicacao. Token discreto, e nao escore: um escore exigiria
+# constantes que o dado nao calibra -- o mesmo motivo pelo qual a procedencia e
+# sub-faixa e nao peso.
+#
+# Os tres vereditos previstos saem da ordem de confiabilidade JA calibrada em
+# `dominio._ORDEM`, nao de uma segunda classificacao de zona. Sao tres e nao
+# dois porque `indeterminado` fica ENTRE `analogo/banda` e `fora/extrapolado`:
+# nao saber nao e a mesma coisa que saber que e azar, e colapsar os dois
+# puniria o alvo por falta de bibliografia.
+VEREDITO_MEDIDO = "medido"
+VEREDITO_CONFIAVEL = "previsto_confiavel"
+VEREDITO_SEM_DOMINIO = "previsto_sem_dominio"
+VEREDITO_INCERTO = "previsto_incerto"
+VEREDITO_SEM_EVIDENCIA = "sem_evidencia"
+
+_VEREDITO_PREVISTO = {0: VEREDITO_CONFIAVEL,
+                      1: VEREDITO_SEM_DOMINIO,
+                      2: VEREDITO_INCERTO}
+
+_MOTIVO_PREVISTO = {
+    VEREDITO_CONFIAVEL: "previsao na zona {zona}, onde o modelo foi medido com "
+                        "habilidade (AUROC 0,682)",
+    VEREDITO_SEM_DOMINIO: "previsao sem medida de dominio ({zona}): o alvo nao "
+                          "tem referencias suficientes para situar o composto",
+    VEREDITO_INCERTO: "previsao na zona {zona}, onde o modelo ficou no azar "
+                      "(AUROC 0,499)",
+}
+
+
 def procedencia_do_alvo(origem: str) -> str:
     """Traduz `origem_alvo` para a procedencia publicada.
 
@@ -173,14 +202,21 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
                  "pchembl": "", "medida_sem_pchembl": "sim" if sem_pchembl else "",
                  "zona_dominio": "", "observacao": "",
                  "alvo_medido": "", "alvo_previsto": "", "valor_previsto": "",
-                 "alvo_uniprot": "", "alvo_procedencia": ""}
+                 "alvo_uniprot": "", "alvo_procedencia": "",
+                 "alvo_medido_uniprot": "", "alvo_medido_procedencia": "",
+                 "alvo_previsto_uniprot": "", "alvo_previsto_procedencia": "",
+                 "veredito": VEREDITO_SEM_EVIDENCIA, "veredito_motivo": ""}
 
     faixa_medida = pchembl = linha_medida = None
     for faixa in ("1a", "1b"):
         pchembl, linha = _melhor(por_faixa[faixa], "pchembl")
         if pchembl is not None:
             faixa_medida, linha_medida = faixa, linha
-            resultado.update(pchembl=pchembl, alvo_medido=_nome_do_alvo(linha))
+            resultado.update(
+                pchembl=pchembl, alvo_medido=_nome_do_alvo(linha),
+                alvo_medido_uniprot=(linha.get("alvo_uniprot") or "").strip(),
+                alvo_medido_procedencia=procedencia_do_alvo(
+                    linha.get("origem_alvo")))
             break
 
     faixa_prevista = valor_previsto = linha_prevista = None
@@ -202,10 +238,14 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
         # e um estado legitimo.
         chave_alvo = ((linha.get("alvo_uniprot") or "").strip()
                       or (linha.get("alvo_chembl_id") or "").strip())
-        resultado.update(p_afirmativo=p, valor_previsto=valor_previsto,
-                         alvo_previsto=_nome_do_alvo(linha),
-                         zona_dominio=(zona_por_alvo or {}).get(
-                             chave_alvo, dominio.INDETERMINADO))
+        resultado.update(
+            p_afirmativo=p, valor_previsto=valor_previsto,
+            alvo_previsto=_nome_do_alvo(linha),
+            alvo_previsto_uniprot=(linha.get("alvo_uniprot") or "").strip(),
+            alvo_previsto_procedencia=procedencia_do_alvo(
+                linha.get("origem_alvo")),
+            zona_dominio=(zona_por_alvo or {}).get(
+                chave_alvo, dominio.INDETERMINADO))
         break
 
     # A faixa e o valor que ORDENAM: o canal medido manda quando existe.
@@ -213,25 +253,29 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
     # o alvo que DECIDIU a faixa; o rastro dos dois canais fica em
     # `alvo_medido` e `alvo_previsto`, que podem ser proteinas diferentes.
     if faixa_medida is not None:
-        resultado.update(faixa=faixa_medida, valor=pchembl,
-                         alvo=resultado["alvo_medido"])
-        linha_que_decidiu = linha_medida
+        resultado.update(
+            faixa=faixa_medida, valor=pchembl, alvo=resultado["alvo_medido"],
+            alvo_uniprot=resultado["alvo_medido_uniprot"],
+            alvo_procedencia=resultado["alvo_medido_procedencia"],
+            veredito=VEREDITO_MEDIDO,
+            veredito_motivo=("evidencia medida em "
+                             f"{resultado['alvo_medido']}"))
     elif faixa_prevista is not None:
-        resultado.update(faixa=faixa_prevista, valor=valor_previsto,
-                         alvo=resultado["alvo_previsto"])
-        linha_que_decidiu = linha_prevista
+        zona = resultado["zona_dominio"]
+        veredito = _VEREDITO_PREVISTO[dominio.ordem(zona)]
+        resultado.update(
+            faixa=faixa_prevista, valor=valor_previsto,
+            alvo=resultado["alvo_previsto"],
+            alvo_uniprot=resultado["alvo_previsto_uniprot"],
+            alvo_procedencia=resultado["alvo_previsto_procedencia"],
+            veredito=veredito,
+            veredito_motivo=_MOTIVO_PREVISTO[veredito].format(zona=zona))
         if p_negativo is None:
             resultado["observacao"] = "sem canal negativo"
     else:
-        linha_que_decidiu = None
+        resultado["veredito_motivo"] = "sem evidencia em alvo afirmativo"
         if sem_pchembl:
             resultado["observacao"] = "so medida nao comparavel"
-
-    if linha_que_decidiu is not None:
-        resultado.update(
-            alvo_uniprot=(linha_que_decidiu.get("alvo_uniprot") or "").strip(),
-            alvo_procedencia=procedencia_do_alvo(
-                linha_que_decidiu.get("origem_alvo")))
     return resultado
 
 

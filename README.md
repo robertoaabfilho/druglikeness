@@ -468,8 +468,31 @@ Isso **não mistura procedência**: as colunas são separadas e nenhum número s
 medido com previsto; a invariante da etapa 1 é sobre o *valor*, não sobre a
 existência da coluna. E **não muda a ordem**: `valor` e `posicao` vêm do canal
 medido sempre que ele existe, e `faixa.chave` só consulta a zona de domínio nas
-faixas previstas. Os dois alvos saem nomeados em separado porque podem ser
-proteínas diferentes — a medida num alvo e a previsão em outro.
+faixas previstas.
+
+Cada canal leva o **próprio UniProt e a própria procedência**, porque podem ser
+proteínas diferentes — na morfina, medida no OPRM1 (`P35372`, da lista) e
+previsão no SERT (`P31645`, vindo da doença). `alvo_uniprot` e
+`alvo_procedencia` repetem o canal que decidiu a faixa.
+
+#### `veredito`: o que a linha autoriza
+
+Token discreto, nunca escore — um escore exigiria constantes que o dado não
+calibra:
+
+| veredito | quando |
+|---|---|
+| `medido` | há evidência medida em alvo afirmativo |
+| `previsto_confiavel` | só previsão, na zona `analogo`/`banda` (AUROC 0,682) |
+| `previsto_sem_dominio` | só previsão, zona `indeterminado` |
+| `previsto_incerto` | só previsão, na zona `fora`/`extrapolado` (AUROC 0,499) |
+| `sem_evidencia` | faixa 3 |
+
+Os três vereditos previstos saem da ordem de confiabilidade **já calibrada** em
+`dominio._ORDEM`, não de uma segunda classificação de zona. São três e não dois
+porque `indeterminado` fica *entre* os outros: **não saber não é a mesma coisa
+que saber que é azar**, e colapsar os dois puniria o alvo por falta de
+bibliografia. `veredito_motivo` diz a razão literal.
 
 ---
 

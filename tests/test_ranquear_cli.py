@@ -980,3 +980,38 @@ def test_sem_ligantes_o_smiles_fica_vazio_e_nao_falha(tmp_path):
     destino = _saida(tmp_path)
     assert main(["--evidencias", evid, "--saida", str(destino)]) == 0
     assert _ler(destino / NOME_RANKING)[0]["smiles"] == ""
+
+
+def test_o_ranking_publica_uniprot_dos_dois_canais_e_o_veredito(tmp_path):
+    """Medida no OPRM1 e previsao no SERT: os dois UniProt saem em coluna, e o
+    veredito diz que a linha vale pela MEDIDA."""
+    evid = _evidencias(tmp_path, [
+        _ev("morfina", "AAA", pchembl="8.2", alvo_uniprot="P35372",
+            alvo_chembl_id="CHEMBL233", alvo="OPRM1"),
+        _ev("morfina", "AAA", tipo_evidencia="predito", valor="0.42",
+            pchembl="", alvo_uniprot="P31645", alvo_chembl_id="CHEMBL228",
+            alvo="SERT", origem_alvo="open_targets")])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino)]) == 0
+    linha = _ler(destino / NOME_RANKING)[0]
+    assert linha["alvo_medido_uniprot"] == "P35372"
+    assert linha["alvo_previsto_uniprot"] == "P31645"
+    assert linha["alvo_medido_procedencia"] == "lista"
+    assert linha["alvo_previsto_procedencia"] == "doenca_sintoma"
+    assert linha["veredito"] == "medido"
+    assert "OPRM1" in linha["veredito_motivo"]
+
+
+def test_o_veredito_previsto_sai_com_a_zona_medida(tmp_path):
+    """Composto parecido com as referencias do alvo: `previsto_confiavel`,
+    com o motivo citando a zona."""
+    refs = _referencias(tmp_path, _REFS_COM_DISPERSAO)
+    evid = _evidencias(tmp_path, [_prev_dom("perto", "BBB", 0.55)])
+    lig = _ligantes_dom(tmp_path, [("perto", "BBB", _MORFINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--ligantes", lig, "--referencias-de-alvo", refs]) == 0
+    linha = _ler(destino / NOME_RANKING)[0]
+    assert linha["zona_dominio"] == "analogo"
+    assert linha["veredito"] == "previsto_confiavel"
+    assert "analogo" in linha["veredito_motivo"]

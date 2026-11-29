@@ -794,8 +794,16 @@ def main(argv=None) -> int:
                     "faixa": resultado["faixa"],
                     "valor": _texto(resultado["valor"]),
                     "alvo": resultado["alvo"],
+                    "veredito": resultado["veredito"],
+                    "veredito_motivo": resultado["veredito_motivo"],
                     "alvo_medido": resultado["alvo_medido"],
+                    "alvo_medido_uniprot": resultado["alvo_medido_uniprot"],
+                    "alvo_medido_procedencia":
+                        resultado["alvo_medido_procedencia"],
                     "alvo_previsto": resultado["alvo_previsto"],
+                    "alvo_previsto_uniprot": resultado["alvo_previsto_uniprot"],
+                    "alvo_previsto_procedencia":
+                        resultado["alvo_previsto_procedencia"],
                     "p_afirmativo": _texto(resultado["p_afirmativo"]),
                     "valor_previsto": _texto(resultado["valor_previsto"]),
                     "pchembl": _texto(resultado["pchembl"]),
