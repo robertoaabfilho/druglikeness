@@ -124,3 +124,40 @@ def test_a_zona_sai_publicada_quando_ha_previsao_em_faixa_medida():
     r = classificar([_med(8.0), _prev(0.5)], p_negativo=None,
                     zona_por_alvo={_ALVO_PREV: dominio.ANALOGO})
     assert r["faixa"] == "1a" and r["zona_dominio"] == dominio.ANALOGO
+
+
+# ------------------------------------------- identidade e procedencia do alvo
+def test_o_alvo_que_decidiu_a_faixa_sai_com_uniprot_e_procedencia():
+    """A identidade do alvo e o UniProt, nao o nome nem o ID do ChEMBL.
+
+    `alvo_medido` e `alvo_previsto` guardam o rastro dos dois canais; o bloco
+    de colunas do alvo descreve o que DECIDIU a faixa, que e o que a lista
+    final mostra.
+    """
+    r = classificar([_med(8.2, alvo_uniprot="P35372"),
+                     _prev(0.73, alvo_uniprot="P31645")], p_negativo=None)
+    assert r["alvo_uniprot"] == "P35372"        # o medido decidiu
+    assert r["alvo_procedencia"] == "lista"
+
+
+def test_a_procedencia_traduz_a_origem_do_enriquecimento():
+    """`open_targets` vem de doenca/sintoma; `reactome`, de via."""
+    doenca = classificar([_prev(0.5, origem="open_targets")], p_negativo=None)
+    via = classificar([_prev(0.5, origem="reactome")], p_negativo=None)
+    assert doenca["alvo_procedencia"] == "doenca_sintoma"
+    assert via["alvo_procedencia"] == "via"
+
+
+def test_origem_desconhecida_nao_desaparece_em_silencio():
+    """Regra do projeto: nada desaparece em silencio. Origem que o mapa nao
+    conhece sai como esta, em vez de virar vazio."""
+    r = classificar([_med(8.0, origem="usuario")], p_negativo=None)
+    assert r["alvo_procedencia"] == "lista"
+    from mods.ranque.faixa import procedencia_do_alvo
+    assert procedencia_do_alvo("fonte_nova") == "fonte_nova"
+
+
+def test_sem_alvo_nenhum_a_procedencia_fica_vazia():
+    r = classificar([], p_negativo=None)
+    assert r["faixa"] == "3"
+    assert r["alvo_uniprot"] == "" and r["alvo_procedencia"] == ""

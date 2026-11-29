@@ -8,8 +8,9 @@ escritor, nao do nome da coluna, por isso nenhum nome aqui comeca com ele.
 """
 
 COLUNAS_RANKING = [
-    "posicao", "ligante", "ligante_inchikey_parental", "faixa", "valor",
-    "alvo", "alvo_medido", "pchembl", "alvo_previsto", "p_afirmativo",
+    "posicao", "ligante", "smiles", "ligante_inchikey_parental",
+    "alvo_uniprot", "alvo", "alvo_procedencia", "faixa", "valor",
+    "alvo_medido", "pchembl", "alvo_previsto", "p_afirmativo",
     "valor_previsto", "p_negativo", "alvo_negativo",
     "medida_sem_pchembl", "zona_dominio", "portao_aprovado",
     "portao_motivos", "observacao", "procedencia",

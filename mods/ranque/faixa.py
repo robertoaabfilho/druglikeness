@@ -52,6 +52,29 @@ from mods.ranque import dominio
 FAIXAS = ("1a", "1b", "2a", "2b", "3")
 ORIGENS_DO_USUARIO = ("usuario",)
 
+# `origem_alvo` e o vocabulario da FONTE que trouxe o alvo; a procedencia e o
+# vocabulario de quem le a lista final. O mapa traduz um no outro num lugar so.
+#
+# `reactome` vira `via`, e NAO `interatoma`: pertencer a mesma via do Reactome
+# nao e ser vizinho numa rede de interacao proteina-proteina. Um canal de
+# interatoma de verdade (STRING, IntAct) nao existe neste pipeline, e rotular a
+# via como interatoma faria o leitor crer que existe.
+PROCEDENCIA_DO_ALVO = {
+    "usuario": "lista",
+    "open_targets": "doenca_sintoma",
+    "reactome": "via",
+}
+
+
+def procedencia_do_alvo(origem: str) -> str:
+    """Traduz `origem_alvo` para a procedencia publicada.
+
+    Origem que o mapa nao conhece sai COMO ESTA, nunca vazia: "nada desaparece
+    em silencio" vale aqui tambem -- uma fonte nova apareceria como coluna
+    vazia e seria lida como "sem procedencia"."""
+    origem = (origem or "").strip()
+    return PROCEDENCIA_DO_ALVO.get(origem, origem)
+
 # Os tokens vem do esquema da etapa 1, nao de literais repetidos aqui: foi
 # exatamente a divergencia ("previsto" contra "predito") que matou o caminho
 # previsto inteiro, sem que a suite visse, porque as fixtures repetiam o token
@@ -149,22 +172,23 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
     resultado = {"faixa": "3", "valor": None, "alvo": "", "p_afirmativo": "",
                  "pchembl": "", "medida_sem_pchembl": "sim" if sem_pchembl else "",
                  "zona_dominio": "", "observacao": "",
-                 "alvo_medido": "", "alvo_previsto": "", "valor_previsto": ""}
+                 "alvo_medido": "", "alvo_previsto": "", "valor_previsto": "",
+                 "alvo_uniprot": "", "alvo_procedencia": ""}
 
-    faixa_medida = pchembl = None
+    faixa_medida = pchembl = linha_medida = None
     for faixa in ("1a", "1b"):
         pchembl, linha = _melhor(por_faixa[faixa], "pchembl")
         if pchembl is not None:
-            faixa_medida = faixa
+            faixa_medida, linha_medida = faixa, linha
             resultado.update(pchembl=pchembl, alvo_medido=_nome_do_alvo(linha))
             break
 
-    faixa_prevista = valor_previsto = None
+    faixa_prevista = valor_previsto = linha_prevista = None
     for faixa in ("2a", "2b"):
         p, linha = _melhor(por_faixa[faixa], "valor")
         if p is None:
             continue
-        faixa_prevista = faixa
+        faixa_prevista, linha_prevista = faixa, linha
         valor_previsto = p if p_negativo is None else p * (1.0 - p_negativo)
         # A zona NAO entra no valor: ela desempata depois, em `chave`.
         # Multiplicar o `p` por um fator de confiabilidade exigiria uma
@@ -185,16 +209,29 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
         break
 
     # A faixa e o valor que ORDENAM: o canal medido manda quando existe.
+    # O bloco de colunas do alvo (`alvo_uniprot`, `alvo_procedencia`) descreve
+    # o alvo que DECIDIU a faixa; o rastro dos dois canais fica em
+    # `alvo_medido` e `alvo_previsto`, que podem ser proteinas diferentes.
     if faixa_medida is not None:
         resultado.update(faixa=faixa_medida, valor=pchembl,
                          alvo=resultado["alvo_medido"])
+        linha_que_decidiu = linha_medida
     elif faixa_prevista is not None:
         resultado.update(faixa=faixa_prevista, valor=valor_previsto,
                          alvo=resultado["alvo_previsto"])
+        linha_que_decidiu = linha_prevista
         if p_negativo is None:
             resultado["observacao"] = "sem canal negativo"
-    elif sem_pchembl:
-        resultado["observacao"] = "so medida nao comparavel"
+    else:
+        linha_que_decidiu = None
+        if sem_pchembl:
+            resultado["observacao"] = "so medida nao comparavel"
+
+    if linha_que_decidiu is not None:
+        resultado.update(
+            alvo_uniprot=(linha_que_decidiu.get("alvo_uniprot") or "").strip(),
+            alvo_procedencia=procedencia_do_alvo(
+                linha_que_decidiu.get("origem_alvo")))
     return resultado
 
 

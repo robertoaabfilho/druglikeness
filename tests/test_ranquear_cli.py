@@ -11,6 +11,7 @@ from mods.ranquear import (NOME_MANIFESTO, NOME_NAO_RANQUEADOS, NOME_RANKING,
                            main)
 
 COLUNAS_EVID = ["ligante", "ligante_inchikey_parental", "ligante_chembl_id",
+                "alvo_uniprot",
                 "alvo_chembl_id", "alvo", "organismo", "origem_alvo",
                 "tipo_evidencia", "valor", "unidade", "pchembl",
                 "n_moleculas_treino", "no_modelo", "procedencia"]
@@ -953,3 +954,29 @@ def test_composto_so_com_medida_nao_inventa_previsao(tmp_path):
     linha = _ler(destino / NOME_RANKING)[0]
     assert linha["p_afirmativo"] == "" and linha["valor_previsto"] == ""
     assert linha["alvo_previsto"] == ""
+
+
+def test_o_ranking_publica_identidade_do_ligante_e_do_alvo(tmp_path):
+    """O bloco de identidade que a lista final mostra: SMILES do ligante e
+    UniProt + procedencia do alvo que decidiu a faixa."""
+    evid = _evidencias(tmp_path, [
+        _ev("morfina", "AAA", pchembl="8.2", alvo_uniprot="P35372",
+            alvo_chembl_id="CHEMBL233", alvo="OPRM1")])
+    lig = _ligantes_dom(tmp_path, [("morfina", "AAA", _MORFINA)])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino),
+                 "--ligantes", lig]) == 0
+    linha = _ler(destino / NOME_RANKING)[0]
+    assert linha["smiles"] == _MORFINA
+    assert linha["ligante_inchikey_parental"] == "AAA"
+    assert linha["alvo_uniprot"] == "P35372"
+    assert linha["alvo_procedencia"] == "lista"
+
+
+def test_sem_ligantes_o_smiles_fica_vazio_e_nao_falha(tmp_path):
+    """`--ligantes` e opcional; sem ele nao ha SMILES a publicar, e inventar
+    um seria pior que nao te-lo."""
+    evid = _evidencias(tmp_path, [_ev("x", "AAA", pchembl="8.2")])
+    destino = _saida(tmp_path)
+    assert main(["--evidencias", evid, "--saida", str(destino)]) == 0
+    assert _ler(destino / NOME_RANKING)[0]["smiles"] == ""

@@ -673,6 +673,13 @@ def main(argv=None) -> int:
                       f"roda em {agora!r}: a igualdade bit a bit nao e "
                       "prometida entre dispositivos", file=sys.stderr)
         ligantes_de_entrada = _ligantes_de_entrada(args.ligantes)
+        # O SMILES publicado sai de `ligantes.tsv`, que e a entrada do
+        # usuario, e nao de `evidencias.tsv`: a etapa 1 escreve uma linha por
+        # EVIDENCIA, e o mesmo composto apareceria com o SMILES repetido em
+        # cada uma. Sem `--ligantes` o mapa fica vazio e a coluna sai vazia --
+        # inventar o SMILES seria pior que nao te-lo.
+        smiles_por_inchikey = {k: smiles
+                               for k, (_, smiles) in ligantes_de_entrada.items()}
         canal = {}
         zonas = {}
         sem_fingerprint = 0
@@ -780,7 +787,10 @@ def main(argv=None) -> int:
                     enumerate(ranqueados, start=1):
                 esc.escrever({
                     "posicao": posicao, "ligante": nome,
+                    "smiles": smiles_por_inchikey.get(inchikey, ""),
                     "ligante_inchikey_parental": inchikey,
+                    "alvo_uniprot": resultado["alvo_uniprot"],
+                    "alvo_procedencia": resultado["alvo_procedencia"],
                     "faixa": resultado["faixa"],
                     "valor": _texto(resultado["valor"]),
                     "alvo": resultado["alvo"],
