@@ -413,6 +413,7 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
                  "zona_dominio": "", "observacao": "",
                  "alvo_medido": "", "alvo_previsto": "", "valor_previsto": "",
                  "alvo_uniprot": "", "alvo_procedencia": "",
+                 "alvo_escore_associacao": "",
                  "alvo_medido_uniprot": "", "alvo_medido_procedencia": "",
                  "alvo_previsto_uniprot": "", "alvo_previsto_procedencia": "",
                  "veredito": VEREDITO_SEM_EVIDENCIA, "veredito_motivo": "",
@@ -532,6 +533,7 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
             faixa=faixa_medida, valor=pchembl, alvo=resultado["alvo_medido"],
             alvo_uniprot=resultado["alvo_medido_uniprot"],
             alvo_procedencia=resultado["alvo_medido_procedencia"],
+            alvo_escore_associacao=resultado["alvo_medido_escore_associacao"],
             veredito=VEREDITO_MEDIDO,
             veredito_motivo=("evidencia medida em "
                              f"{resultado['alvo_medido']}"))
@@ -543,6 +545,8 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
             alvo=resultado["alvo_previsto"],
             alvo_uniprot=resultado["alvo_previsto_uniprot"],
             alvo_procedencia=resultado["alvo_previsto_procedencia"],
+            alvo_escore_associacao=resultado[
+                "alvo_previsto_escore_associacao"],
             veredito=veredito,
             veredito_motivo=_MOTIVO_PREVISTO[veredito].format(zona=zona))
         if p_negativo is None:
@@ -557,10 +561,34 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
 def chave(resultado: dict, inchikey: str) -> tuple:
     """Chave ASCENDENTE de ordenacao: `sorted(..., key=...)` sem `reverse`.
 
-    `(indice da faixa, ordem do dominio, -valor, inchikey)`. O `inchikey`
-    entra para que o empate seja estavel: sem ele, duas execucoes sobre a
-    mesma entrada podem dar arquivos diferentes, e a repeticao byte a byte
-    deixa de valer.
+    CAMADAS, nesta ordem:
+
+        faixa -> zona de dominio -> valor -> escore de associacao -> inchikey
+
+    Cada criterio so e consultado quando o anterior empata. O `inchikey` fecha
+    para que o empate seja estavel: sem ele, duas execucoes sobre a mesma
+    entrada podem dar arquivos diferentes, e a repeticao byte a byte deixa de
+    valer.
+
+    O ESCORE DE ASSOCIACAO alvo-doenca entra como camada, e nao como peso:
+    combina-lo com `pchembl` num numero so exigiria uma constante que o dado
+    nao calibra. Ele vem DEPOIS do valor de proposito -- antes dele, uma
+    evidencia fraca num alvo muito associado venceria uma evidencia forte num
+    alvo menos associado, invertendo a hierarquia de evidencia que e o objetivo
+    do pipeline. E discretizar o valor em faixas, para o escore morder mais,
+    exigiria uma largura de faixa: a mesma constante que falta.
+
+    Empate de `valor` nao e raro: `pchembl` tem duas casas. No painel de GBS,
+    amoxicilina e ampicilina sairam as duas com 7,07 e meropenem e cefepima as
+    duas com 7,20 -- quatro das 17 linhas ranqueadas decididas por ordem
+    alfabetica de InChIKey. O escore e do alvo que DECIDIU a faixa, e sai
+    publicado em `alvo_escore_associacao`: uma camada que ordena e nao aparece
+    na tabela e uma ordem que o leitor nao pode conferir.
+
+    Sem escore ordena DEPOIS de quem tem, por decisao DECLARADA e nao medida:
+    ausencia de escore nao e escore baixo, mas a ordenacao precisa de um lugar,
+    e com o mesmo valor de evidencia o alvo que o Open Targets associou a
+    doenca do usuario e o mais informativo dos dois.
 
     A ordem do dominio vem DEPOIS da faixa e ANTES do valor: dentro da mesma
     faixa prevista, uma previsao na zona onde o modelo foi medido com
@@ -575,7 +603,9 @@ def chave(resultado: dict, inchikey: str) -> tuple:
     """
     valor = resultado.get("valor")
     prevista = resultado["faixa"] in ("2a", "2b")
+    escore = _numero(resultado.get("alvo_escore_associacao"))
     return (FAIXAS.index(resultado["faixa"]),
             dominio.ordem(resultado.get("zona_dominio")) if prevista else 0,
             float("inf") if valor is None else -float(valor),
+            float("inf") if escore is None else -escore,
             inchikey or "")

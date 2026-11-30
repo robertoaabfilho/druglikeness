@@ -10,6 +10,7 @@ escritor, nao do nome da coluna, por isso nenhum nome aqui comeca com ele.
 COLUNAS_RANKING = [
     "posicao", "ligante", "smiles", "ligante_inchikey_parental",
     "alvo_uniprot", "alvo_pdb", "alvo", "alvo_procedencia",
+    "alvo_escore_associacao",
     "faixa", "valor",
     "veredito", "veredito_motivo",
     "alvo_medido", "alvo_medido_uniprot", "alvo_medido_procedencia",
@@ -71,8 +72,22 @@ COLUNAS_RANKING = [
 # lista do usuario pode ter varios sintomas, e o escore e de um PAR. Vazio e
 # nao zero quando nao ha escore -- zero afirmaria "nenhuma associacao".
 #
-# Ele INFORMA, nao ordena: combina-lo com `pchembl` exigiria uma constante que
-# o dado nao calibra.
+# Ele informa, e ORDENA como CAMADA -- nunca como peso. A ordem e
+# `faixa -> zona -> valor -> escore -> inchikey`, e cada criterio so e
+# consultado quando o anterior empata: combina-lo com `pchembl` num numero so
+# exigiria a constante que o dado nao calibra, mas desempatar nao exige
+# nenhuma. Ele vem DEPOIS do valor de proposito: antes dele, evidencia fraca em
+# alvo muito associado venceria evidencia forte em alvo menos associado.
+#
+# Empate de valor nao e raro -- `pchembl` tem duas casas. No painel de GBS,
+# amoxicilina e ampicilina sairam as duas com 7,07 e meropenem e cefepima as
+# duas com 7,20: quatro das 17 linhas decididas por ordem alfabetica de
+# InChIKey.
+#
+# `alvo_escore_associacao` e o escore do alvo que DECIDIU a faixa, ao lado de
+# `alvo_uniprot` e `alvo_procedencia`, que repetem o mesmo decisor. Ele existe
+# porque uma camada que ordena e nao aparece na tabela e uma ordem que o leitor
+# nao pode conferir.
 #
 # O bloco `medida_*` diz o que a medida AFIRMA, e nao so quanto ela vale.
 # `pchembl = 8,9` nao e auditavel sozinho: `medida_relacao` separa "age com

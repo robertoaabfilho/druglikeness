@@ -976,6 +976,8 @@ def main(argv=None) -> int:
                     "alvo_pdb": mod_pdb.celula(
                         pdb_por_uniprot.get(resultado["alvo_uniprot"], [])),
                     "alvo_procedencia": resultado["alvo_procedencia"],
+                    "alvo_escore_associacao":
+                        resultado["alvo_escore_associacao"],
                     "faixa": resultado["faixa"],
                     "valor": _texto(resultado["valor"]),
                     "alvo": resultado["alvo"],

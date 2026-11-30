@@ -117,7 +117,7 @@ git clone https://github.com/robertoaabfilho/druglikeness.git
 cd druglikeness
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                                  # 1.100 testes, nenhum usa rede
+python -m pytest -q                                  # 1.109 testes, nenhum usa rede
 ```
 
 Depois:
@@ -513,8 +513,12 @@ porque o ligante pode ter outros alvos.
 
 ### Etapa 3 — ranquear (`mods/ranquear.py`)
 
-A ordem vem de uma chave lexicográfica — **classe de evidência, procedência do
-alvo, valor** — sem nenhuma constante arbitrada:
+A ordem vem de uma chave em **camadas**, e cada camada só é consultada quando
+a anterior empata — sem nenhuma constante arbitrada:
+
+```
+faixa  ->  zona de domínio  ->  valor  ->  escore de associação  ->  inchikey
+```
 
 | faixa | quem cai nela | o que ordena dentro |
 |---|---|---|
@@ -730,8 +734,21 @@ associação forte, e somar escores de doenças diferentes somaria grandezas que
 não se somam. Sem escore a célula fica vazia, nunca zero: zero afirmaria
 "nenhuma associação".
 
-Ele **informa e não ordena**: combiná-lo com `pchembl` exigiria uma constante
-que o dado não calibra.
+Ele informa, e **ordena como camada** — nunca como peso. Combiná-lo com
+`pchembl` num número só exigiria uma constante que o dado não calibra;
+desempatar não exige nenhuma. Ele vem **depois** do valor de propósito: antes
+dele, evidência fraca num alvo muito associado venceria evidência forte num
+alvo menos associado, invertendo a hierarquia de evidência.
+
+Empate de valor **não é raro** — `pchembl` tem duas casas. No painel de GBS,
+amoxicilina e ampicilina saíram as duas com `7,07` e meropenem e cefepima as
+duas com `7,20`: quatro das 17 linhas ranqueadas decididas por ordem
+alfabética de InChIKey. `alvo_escore_associacao` publica o escore do alvo que
+decidiu a faixa, porque uma camada que ordena e não aparece na tabela é uma
+ordem que o leitor não pode conferir.
+
+Sem escore ordena **depois** de quem tem, por decisão declarada e não medida:
+ausência de escore não é escore baixo, mas a ordenação precisa de um lugar.
 
 #### O que a medida afirma, e não só quanto ela vale
 
@@ -786,7 +803,7 @@ bibliografia. `veredito_motivo` diz a razão literal.
 
 ---
 
-## As 45 colunas de `lista.tsv` e `ranking.tsv`
+## As 46 colunas de `lista.tsv` e `ranking.tsv`
 
 As duas tabelas têm **o mesmo cabeçalho**, porque é a mesma linha.
 
@@ -794,7 +811,7 @@ As duas tabelas têm **o mesmo cabeçalho**, porque é a mesma linha.
 |---|---|---|
 | ordem | `posicao` | a posição na chave lexicográfica |
 | ligante | `ligante`, `smiles`, `ligante_inchikey_parental` | identidade; a parental é a chave |
-| alvo que decidiu | `alvo_uniprot`, `alvo_pdb`, `alvo`, `alvo_procedencia` | repetição do canal decisor |
+| alvo que decidiu | `alvo_uniprot`, `alvo_pdb`, `alvo`, `alvo_procedencia`, `alvo_escore_associacao` | repetição do canal decisor |
 | decisão | `faixa`, `valor` | a faixa e o número que ordenou |
 | autorização | `veredito`, `veredito_motivo` | o que a linha autoriza |
 | canal medido | `alvo_medido`, `alvo_medido_uniprot`, `alvo_medido_procedencia`, `alvo_medido_escore_associacao`, `alvo_medido_sintoma` | o alvo da medida, com seu escore de doença |
@@ -995,7 +1012,7 @@ há processo filho nenhum e a questão não existe.
 ## Testes
 
 ```bash
-python -m pytest -q      # 1.100 testes
+python -m pytest -q      # 1.109 testes
 ```
 
 Nenhum usa rede — a fixture `sem_rede` bloqueia socket de internet e falha o
