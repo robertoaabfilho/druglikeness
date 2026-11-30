@@ -22,6 +22,11 @@ __pycache__/
 .pytest_cache/
 .superpowers/
 
+# Cache nome -> estrutura do PubChem (mods/resolver_pubchem.py). Dado gerado
+# pela maquina, com a mesma regra de `json/cache_rede/`: o REGISTRO dele e o
+# manifesto que sai ao lado do `ligantes.tsv`, e e esse que vale citar.
+dados/pubchem_por_nome.tsv
+
 # O acervo do openFDA baixado em massa: 1,7 GB em 14 particoes, mais o indice
 # SQLite. `dados/` e versionado (dado de referencia com licenca propria), por
 # isso a excecao e explicita aqui. A mesma regra de `modelo/` e `input/`: o
