@@ -119,7 +119,7 @@ git clone https://github.com/robertoaabfilho/druglikeness.git
 cd druglikeness
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                                  # 1.185 testes, nenhum usa rede
+python -m pytest -q                                  # 1.188 testes, nenhum usa rede
 ```
 
 Depois:
@@ -537,6 +537,17 @@ faixas do alvo que você declarou. É isso que torna seguro coletar largo.
 > que você pediu e `0,95` num alvo da doença é ordenado pelo `0,0001`.
 > Resolver isso pede ordenação em camadas em vez de sub-faixa rígida, e é
 > decisão de desenho ainda não tomada.
+
+**Doença como entrada funciona numa execução.** Se você não declarar alvo
+nenhum e der um sintoma com EFO fixado, a lista de alvos vem do enriquecimento
+e **a coleta desta mesma execução usa essa lista** — você não monta uma segunda
+configuração à mão. Toda evidência passa a ter procedência de enriquecimento,
+logo sub-faixa `1b`/`2b` e nunca `1a`/`2a`, que é o certo: nenhum alvo foi
+pedido. Alvo derivado sem ID do ChEMBL fica fora da coleta (sem ID não há o que
+casar na medida nem coluna no modelo) e continua publicado na lista, marcado.
+
+Quando você **declara** alvos, nada disso muda: a lista enriquecida é acréscimo
+sobre a sua escolha, e a etapa avisa que a coleta usou só os seus.
 
 **A previsão é publicada para todo par ligante × alvo**, sem corte. O `corte`
 existe e é só o que diz ser — um limite de **tamanho de arquivo** —, e o padrão
@@ -1167,7 +1178,7 @@ há processo filho nenhum e a questão não existe.
 ## Testes
 
 ```bash
-python -m pytest -q      # 1.185 testes
+python -m pytest -q      # 1.188 testes
 ```
 
 Nenhum usa rede — a fixture `sem_rede` bloqueia socket de internet e falha o

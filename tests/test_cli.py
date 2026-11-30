@@ -690,3 +690,67 @@ def test_lista_de_alvos_vazia_com_sintoma_nao_interrompe(tmp_path, capsys):
     # Com alvo declarado a pergunta nem se faz.
     assert not alvos_podem_vir_do_enriquecimento(
         alvos=[{"alvo_chembl_id": "CHEMBL233"}], sintomas=[], efos={})
+
+
+def test_sem_alvo_declarado_a_etapa_usa_os_alvos_que_ela_derivou():
+    """A etapa 1 nao pode derivar 742 alvos e colher evidencia sobre ZERO.
+
+    Era o que acontecia no caminho de doenca: `--alvos` vazio com sintoma,
+    enriquecimento deriva a lista, grava em `alvos_enriquecidos.tsv`, e o
+    `evidencias.tsv` da MESMA execucao saia com 0 linhas -- porque a coleta usa
+    os alvos de `--alvos`, que estavam vazios. A etapa avisava
+    `Revise o arquivo e rode a coleta com ele` e passava ao usuario a tarefa de
+    montar uma segunda configuracao a mao.
+
+    Isso nao e revisao, e um passo que o pipeline executa. Quando NADA foi
+    declarado nao ha contra o que revisar: a lista derivada E a lista de alvos
+    da execucao.
+
+    Quando o usuario DECLAROU alvos, o comportamento nao muda -- ali a lista
+    enriquecida e um acrescimo sobre uma escolha dele, e o aviso continua.
+    """
+    from mods.coletar_evidencias import alvos_da_coleta
+
+    enriquecidos = [
+        {"alvo_chembl_id": "CHEMBL1", "alvo": "PDE4D",
+         "organismo": "Homo sapiens", "origem": "open_targets"},
+        {"alvo_chembl_id": "CHEMBL2", "alvo": "TNF",
+         "organismo": "Homo sapiens", "origem": "reactome"},
+    ]
+    usados, derivou = alvos_da_coleta(declarados=[], enriquecidos=enriquecidos)
+    assert derivou is True
+    assert [a["alvo_chembl_id"] for a in usados] == ["CHEMBL1", "CHEMBL2"]
+    # `origem` da lista enriquecida vira `origem_alvo`, que e o que a etapa 3
+    # le para separar a sub-faixa: sem alvo declarado, TODA evidencia e de
+    # procedencia de enriquecimento, logo faixa `1b`/`2b` e nunca `1a`/`2a`.
+    assert [a["origem_alvo"] for a in usados] == ["open_targets", "reactome"]
+
+    declarados = [{"alvo_chembl_id": "CHEMBL9", "alvo": "x", "organismo": "y",
+                   "origem_alvo": "usuario"}]
+    usados, derivou = alvos_da_coleta(declarados=declarados,
+                                      enriquecidos=enriquecidos)
+    assert derivou is False
+    assert usados == declarados
+
+
+def test_sem_enriquecimento_a_lista_declarada_passa_intacta():
+    from mods.coletar_evidencias import alvos_da_coleta
+    declarados = [{"alvo_chembl_id": "CHEMBL9", "alvo": "x", "organismo": "y",
+                   "origem_alvo": "usuario"}]
+    assert alvos_da_coleta(declarados=declarados, enriquecidos=[]) == \
+        (declarados, False)
+    assert alvos_da_coleta(declarados=[], enriquecidos=[]) == ([], False)
+
+
+def test_alvo_derivado_sem_id_do_chembl_nao_entra_na_coleta():
+    """A expansao por via do Reactome alcanca proteina que o ChEMBL nao tem
+    como alvo. Sem ID nao ha o que casar na evidencia medida nem coluna no
+    modelo, e deixa-la entrar so produziria linha vazia."""
+    from mods.coletar_evidencias import alvos_da_coleta
+    enriquecidos = [{"alvo_chembl_id": "", "alvo": "sem id",
+                     "organismo": "Homo sapiens", "origem": "reactome"},
+                    {"alvo_chembl_id": "CHEMBL1", "alvo": "com id",
+                     "organismo": "Homo sapiens", "origem": "reactome"}]
+    usados, derivou = alvos_da_coleta(declarados=[], enriquecidos=enriquecidos)
+    assert [a["alvo_chembl_id"] for a in usados] == ["CHEMBL1"]
+    assert derivou is True

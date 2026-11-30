@@ -47,7 +47,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from mods.evidencias import atomico, procedencia
 from mods.evidencias.cache import FaltaNoCache, VersaoIndeterminada
 from mods.evidencias.entrada import (
-    ORIGENS_DE_ENRIQUECIMENTO, ler_alvos, ler_ligantes, ler_sintomas)
+    ORIGEM_PADRAO, ORIGENS_DE_ENRIQUECIMENTO, ler_alvos, ler_ligantes,
+    ler_sintomas)
 from mods.evidencias.esquema import EscritorEvidencias
 from mods.evidencias.enriquecimento import (CORTE_ASSOCIACAO,
                                              reactome_fora_do_modelo)
@@ -110,6 +111,44 @@ def _abrir_cache(args, saida: Path, anterior: dict | None):
                 "execucoes que usaram a rede (com cache) podem ser repetidos")
         cache, versoes = c.abrir_para_repeticao(raiz, pasta)
     return cache, versoes, str(Path(raiz).resolve()), cache.diretorio.name
+
+
+def alvos_da_coleta(*, declarados: list[dict],
+                    enriquecidos: list[dict]) -> tuple[list[dict], bool]:
+    """(alvos sobre os quais colher evidencia, a lista foi DERIVADA?).
+
+    Quando NADA foi declarado, a lista que o enriquecimento derivou E a lista
+    de alvos da execucao. Sem isto, a etapa derivava 742 alvos e colhia
+    evidencia sobre ZERO: o `evidencias.tsv` saia com 0 linhas e a etapa
+    avisava "Revise o arquivo e rode a coleta com ele", passando ao usuario a
+    tarefa de montar uma segunda configuracao a mao. Isso nao e revisao, e um
+    passo que o pipeline executa -- e quando nada foi declarado nao ha contra o
+    que revisar.
+
+    Quando o usuario DECLAROU alvos, nada muda: ali a lista enriquecida e um
+    acrescimo sobre uma escolha dele, e o aviso continua fazendo sentido.
+
+    `origem` da lista enriquecida vira `origem_alvo`, que e o que a etapa 3 le
+    para separar a sub-faixa. Sem alvo declarado, TODA evidencia e de
+    procedencia de enriquecimento, logo faixa `1b`/`2b` e nunca `1a`/`2a` -- e
+    isso e o certo: nenhum alvo foi pedido.
+
+    Alvo derivado SEM ID do ChEMBL fica fora: a expansao por via alcanca
+    proteina que o ChEMBL nao tem como alvo, e sem ID nao ha o que casar na
+    evidencia medida nem coluna no modelo. Ela continua na lista de alvos
+    publicada, marcada, mas nao gera linha de evidencia vazia.
+    """
+    if declarados or not enriquecidos:
+        return declarados, False
+    derivados = []
+    for linha in enriquecidos:
+        if not (linha.get("alvo_chembl_id") or "").strip():
+            continue
+        alvo = dict(linha)
+        alvo["origem_alvo"] = (linha.get("origem_alvo")
+                               or linha.get("origem") or ORIGEM_PADRAO)
+        derivados.append(alvo)
+    return derivados, True
 
 
 def alvos_podem_vir_do_enriquecimento(*, alvos, sintomas, efos) -> bool:
@@ -454,6 +493,18 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, RuntimeError, ValueError, FaltaNoCache) as e:
             print(f"[erro] enriquecimento: {e}", file=sys.stderr)
             return SAIDA_ERRO
+        # Sem alvo declarado, a lista que o enriquecimento DERIVOU e a lista de
+        # alvos desta execucao -- ver `alvos_da_coleta`. Antes a etapa derivava
+        # a lista e colhia evidencia sobre zero alvos, e pedia ao usuario para
+        # montar uma segunda execucao a mao.
+        alvos, derivados = alvos_da_coleta(declarados=alvos,
+                                           enriquecidos=linhas_enriquecidas)
+        if derivados:
+            print(f"[info] --alvos: a coleta usa os {len(alvos)} alvo(s) com "
+                  f"ID do ChEMBL que o enriquecimento derivou, de "
+                  f"{len(linhas_enriquecidas)} publicado(s). Toda evidencia "
+                  "desta execucao tem procedencia de enriquecimento: sub-faixa "
+                  "`1b`/`2b`, nunca `1a`/`2a`", file=sys.stderr)
 
     if args.evidencias_chembl and not Path(args.evidencias_chembl).expanduser().is_file():
         print(f"[erro] --evidencias-chembl: arquivo nao encontrado: "
