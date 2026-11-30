@@ -35,7 +35,7 @@ import re
 from pathlib import Path
 
 # O vocabulario de `tipo_evidencia`, numa fonte so. Ele era literal em cada
-# modulo, e a fase 3 escreveu "previsto" onde a etapa 1 escreve "predito": o
+# modulo, e a etapa 3 escreveu "previsto" onde a etapa 1 escreve "predito": o
 # caminho previsto inteiro ficou morto em producao -- nenhuma linha prevista
 # era reconhecida, as faixas previstas eram inalcancaveis, e compostos com
 # previsao saiam publicados como "sem evidencia". Uma letra, invisivel para a

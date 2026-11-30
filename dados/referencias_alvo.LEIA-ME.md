@@ -58,7 +58,7 @@ Cliente genérico, sem identificar o usuário ao serviço externo.
 
 As colunas são `alvo_chembl_id`, `uniprot`, `molecula_chembl_id`, `smiles` e
 `pchembl`. A coleta original **filtrava** por `pchembl >= 6` e descartava o
-valor; ele voltou porque a fase 3 publica `similar_pchembl` — com que força o
+valor; ele voltou porque a etapa 3 publica `similar_pchembl` — com que força o
 conhecido mais parecido age naquele alvo. Um vizinho a 0,19 de similaridade que
 age a 9,2 e um a 0,33 que age a 6,4 dizem coisas diferentes sobre a previsão, e
 sem o valor o leitor não distinguia os dois.

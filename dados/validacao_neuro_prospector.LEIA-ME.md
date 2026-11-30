@@ -1,7 +1,7 @@
 # `validacao_neuro_prospector.tsv` — conjunto de validação independente
 
 244 compostos rotulados `trata` / `causa` / `ambiguo` no eixo dor-nervo, para
-validar a fase 3 (seção 13 do README) **fora** dos 12 fármacos que derivaram as
+validar a etapa 3 (seção 13 do README) **fora** dos 12 fármacos que derivaram as
 decisões de desenho dela.
 
 | grupo | compostos | com `chembl_id` |
@@ -12,7 +12,7 @@ decisões de desenho dela.
 
 ## Por que ele é independente
 
-As decisões de desenho da fase 3 — qual canal negativo usar (0,806 contra 0,694
+As decisões de desenho da etapa 3 — qual canal negativo usar (0,806 contra 0,694
 e 0,583), o corte de 50 moléculas de treino, a exclusão de ortólogo, a exclusão
 de organismo vazio — saíram todas de medições sobre
 `exemplos/controle.dor_neuropatica.tsv`, 12 fármacos. Em termos metodológicos,
@@ -91,10 +91,10 @@ em `causa` repetiria o erro do PAINS na etapa 2: apagar o positivo.
    quem tem tende a ser o produto natural mais estudado. Há viés de seleção para
    compostos famosos.
 5. **Não há alvo aqui.** Este arquivo rotula o **desfecho** (trata/causa), não o
-   alvo. Para ranquear, a fase 3 precisa de `evidencias.tsv` sobre esses
+   alvo. Para ranquear, a etapa 3 precisa de `evidencias.tsv` sobre esses
    compostos — ou seja, rodar a etapa 1 com eles e uma lista de alvos.
 6. **Não é um conjunto de teste cego.** Eu escolhi as duas listas de termos
-   olhando o vocabulário do Duke. Não ajustei nada da fase 3 depois de ver o
+   olhando o vocabulário do Duke. Não ajustei nada da etapa 3 depois de ver o
    resultado, e o compromisso está registrado neste arquivo — mas a escolha dos
    termos é um grau de liberdade que ficou comigo.
 

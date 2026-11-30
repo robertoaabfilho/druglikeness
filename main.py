@@ -5,10 +5,10 @@ main.py - orquestra as tres etapas do pipeline.
 
     etapa 1  COLETAR    o que se sabe           -> nunca decide
     etapa 2  O PORTAO   o que fica marcado      -> quase nunca reprova
-    fase 3   RANQUEAR   a ordem usando os alvos -> faixas de evidencia
+    etapa 3  RANQUEAR   a ordem usando os alvos -> faixas de evidencia
 
 Cada etapa roda como processo separado e publica a propria tabela com o
-proprio manifesto ao lado. Se a fase 3 falhar, a etapa 2 continua publicada e
+proprio manifesto ao lado. Se a etapa 3 falhar, a etapa 2 continua publicada e
 citavel -- e por isso que o orquestrador chama por subprocesso em vez de rodar
 tudo num processo so.
 
@@ -182,7 +182,7 @@ REGRAS_ENTRE_CHAVES = {
     "ranking": [(
         "checkpoint", "manifesto_etapa1",
         "sem ele nao ha como conferir que `p_afirmativo` (da etapa 1) e "
-        "`p_negativo` (da fase 3) vem do MESMO modelo")],
+        "`p_negativo` (da etapa 3) vem do MESMO modelo")],
 }
 
 
@@ -269,7 +269,7 @@ def _degradar_sem_modelo(cfg: dict) -> list[str]:
     avisos.append(
         "[AVISO] arquivo do modelo ausente (" + ", ".join(faltando) + "): a "
         "etapa 1 roda em MODO DEGRADADO, so com evidencia MEDIDA; nao havera "
-        "evidencia prevista, e a fase 3 nao tera canal negativo (a coluna sai "
+        "evidencia prevista, e a etapa 3 nao tera canal negativo (a coluna sai "
         "`indeterminado`, nunca 0). Para trazer os pesos: "
         "`python mods/instantaneo.py --modelo-origem PASTA_DOS_PESOS`.")
     return avisos

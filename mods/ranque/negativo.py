@@ -9,7 +9,7 @@ O canal negativo DEDUZIDO: atividade em alvo que ninguem pediu.
              & n_moleculas_treino >= MINIMO_TREINO
              & pref_name != pref_name de qualquer alvo afirmativo
 
-Medido no controle de 12 (adendo de 2026-11-26 aos requisitos da fase 3,
+Medido no controle de 12 (adendo de 2026-11-26 aos requisitos da etapa 3,
 ECFP4, `ecfp4_fold_4.pt`, varrendo os 7.676 alvos do modelo):
 
 | canal negativo | AUC (trata > causa) |

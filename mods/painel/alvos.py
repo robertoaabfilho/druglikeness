@@ -4,7 +4,7 @@ alvos.py - revisar a lista de alvos enriquecidos. Ferramenta, nao portao.
 
 A etapa 1 publica `alvos_enriquecidos.tsv`: os alvos que o pesquisador
 declarou mais os que o Open Targets e o Reactome acrescentaram. Esta lista e
-o que a fase 3 considera alvo afirmativo, e e por isso que ela e revisavel: o
+o que a etapa 3 considera alvo afirmativo, e e por isso que ela e revisavel: o
 enriquecimento e automatico, e um alvo que entrou por via metabolica pode nao
 ser o que o pesquisador queria dizer.
 
@@ -107,7 +107,7 @@ def gravar_enriquecidos(df, caminho) -> dict:
 
     Recusa, antes de tocar no arquivo:
 
-    * **lista vazia** -- jogaria a fase 3 inteira para a faixa 3, e a tela
+    * **lista vazia** -- jogaria a etapa 3 inteira para a faixa 3, e a tela
       diria "rodou e nada qualificou" sobre um resultado causado por uma linha
       apagada sem querer;
     * **linha sem `alvo_chembl_id`** -- sem a chave o alvo nao se liga a

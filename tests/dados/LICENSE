@@ -79,7 +79,7 @@ Derivado do PP4CKD (saida do modelo, nao dado de treino)
 
         O QUE ESTA FIXTURE FIXA E A ARITMETICA, NAO O MODELO. Se o checkpoint
         mudar, os numeros gravados continuam valendo como entrada do teste --
-        e o teste continua provando que a conta da fase 3 reproduz 0,750 sem
+        e o teste continua provando que a conta da etapa 3 reproduz 0,750 sem
         canal negativo e 0,806 com ele. A alternativa seria exigir o
         checkpoint real na suite, e nenhum teste deste repositorio depende de
         arquivo fora dele. O gravador e descrito no commit que introduziu a

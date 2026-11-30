@@ -6,7 +6,7 @@
 #
 # torch: evidencia PREVISTA (PP4CKD), em mods/modelo.py e
 #   mods/evidencias/predito.py. Sem ele a etapa 1 roda em modo degradado (so
-#   evidencia medida) e diz isso; a fase 3 nao calcula o canal negativo, e a
+#   evidencia medida) e diz isso; a etapa 3 nao calcula o canal negativo, e a
 #   coluna sai `indeterminado`, nunca 0 -- zero afirmaria "nenhuma atividade
 #   indesejada".
 torch

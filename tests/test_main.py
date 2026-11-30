@@ -297,7 +297,7 @@ def test_com_modelo_presente_as_chaves_passam_intactas(monkeypatch, tmp_path):
 # ===========================================================================
 def test_precheca_pega_checkpoint_sem_manifesto_da_etapa1(tmp_path,
                                                           monkeypatch):
-    """A fase 3 recusa `--checkpoint` sem `--manifesto-etapa1`: sem ele nao ha
+    """A etapa 3 recusa `--checkpoint` sem `--manifesto-etapa1`: sem ele nao ha
     como conferir que `p_afirmativo` e `p_negativo` vem do MESMO modelo.
 
     A recusa esta certa, mas chegava DEPOIS da etapa 1 -- que numa execucao
@@ -326,7 +326,7 @@ def test_precheca_aceita_checkpoint_com_manifesto(tmp_path, monkeypatch):
 
 
 def test_precheca_sem_checkpoint_nao_exige_manifesto(tmp_path, monkeypatch):
-    """Modo degradado (sem o modelo no disco): a fase 3 ranqueia so a evidencia
+    """Modo degradado (sem o modelo no disco): a etapa 3 ranqueia so a evidencia
     medida, e ai o manifesto da etapa 1 nao e exigido."""
     monkeypatch.setattr(orq.caminhos, "RAIZ", tmp_path)
     for nome in ("l.tsv", "e.tsv", "p.tsv"):
@@ -339,7 +339,7 @@ def test_precheca_sem_checkpoint_nao_exige_manifesto(tmp_path, monkeypatch):
 
 def test_a_configuracao_entregue_passa_na_precheca_das_regras():
     """O `json/config.json` do repositorio nao pode ter uma combinacao que a
-    propria fase 3 recusa."""
+    propria etapa 3 recusa."""
     from mods import config
     cfg = config.ler()
     ranking = cfg["ranking"]

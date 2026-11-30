@@ -30,7 +30,7 @@ def _previsoes():
 def _linhas_de_evidencia(previsao):
     """As probabilidades da fixture em forma de linhas de `evidencias.tsv`.
 
-    A fase 3 classifica linhas de evidencia, e nao probabilidades cruas; montar
+    A etapa 3 classifica linhas de evidencia, e nao probabilidades cruas; montar
     as linhas aqui evita uma segunda porta de entrada em `classificar` que so o
     teste usaria."""
     return [{"ligante": previsao["nome"],

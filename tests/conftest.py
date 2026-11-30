@@ -130,7 +130,7 @@ def respostas():
 def arquivo_de_rotulos(tmp_path):
     """target_labels.tsv sintetico EM DISCO (o `rotulos_falsos` acima devolve a
     lista ja carregada). Mistura humano e nao humano de proposito: alvo nao
-    humano e de primeira classe no projeto, e o canal negativo da fase 3 e
+    humano e de primeira classe no projeto, e o canal negativo da etapa 3 e
     deduzido justamente por organismo."""
     caminho = tmp_path / "target_labels.tsv"
     caminho.write_text("\n".join([

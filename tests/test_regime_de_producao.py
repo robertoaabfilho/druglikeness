@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""A fase 3 no REGIME DE PRODUCAO da etapa 1.
+"""A etapa 3 no REGIME DE PRODUCAO da etapa 1.
 
 Por que este arquivo existe
 ---------------------------
@@ -87,7 +87,7 @@ def test_as_tres_procedencias_estao_representadas():
 
 
 # --------------------------------------------------------------------------
-# O que a fase 3 faz nesse regime
+# O que a etapa 3 faz nesse regime
 # --------------------------------------------------------------------------
 
 def _por_composto() -> dict[str, list[dict]]:
@@ -108,7 +108,7 @@ def _rotulos() -> dict[str, dict]:
 
 
 def _faixas_por_composto() -> dict[str, int]:
-    """Quantos compostos a fase 3 poe em cada faixa, SEM canal negativo.
+    """Quantos compostos a etapa 3 poe em cada faixa, SEM canal negativo.
 
     Sem canal de proposito: nestes 222 compostos o canal mede AUC 0,5156 --
     ruido --, e `None` nao e zero (zero afirmaria 'nenhuma atividade
@@ -124,7 +124,7 @@ def _sem_rotulo() -> list[str]:
 
 
 def _nomes_do_controle() -> set[str]:
-    """Os 12 farmacos que DERIVARAM as decisoes da fase 3, lidos da fixture
+    """Os 12 farmacos que DERIVARAM as decisoes da etapa 3, lidos da fixture
     que os guarda -- nao da coluna `no_controle_de_desenho`, que e mantida a
     mao e pode ficar atras do controle sem ninguem notar."""
     colunas = _cabecalho(CONTROLE)
@@ -237,7 +237,7 @@ def test_o_corte_de_producao_e_o_padrao_da_etapa_1():
 
 
 def test_nenhum_composto_da_fixture_esta_no_controle_de_desenho():
-    """Um composto dos 12 que derivaram a fase 3 tornaria a AUC de treino.
+    """Um composto dos 12 que derivaram a etapa 3 tornaria a AUC de treino.
 
     Derivado de `controle_previsoes.tsv`, NAO da coluna
     `no_controle_de_desenho`: aquela coluna e mantida a mao e marca um unico

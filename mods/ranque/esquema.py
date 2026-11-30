@@ -2,8 +2,8 @@
 """
 esquema.py
 
-As colunas das saidas da fase 3. O `EscritorTSV` de `mods/portao/esquema.py` e
-o `ler_tsv` dele servem esta fase sem alteracao -- o `#` do cabecalho e do
+As colunas das saidas da etapa 3. O `EscritorTSV` de `mods/portao/esquema.py` e
+o `ler_tsv` dele servem esta etapa sem alteracao -- o `#` do cabecalho e do
 escritor, nao do nome da coluna, por isso nenhum nome aqui comeca com ele.
 """
 
@@ -60,7 +60,7 @@ COLUNAS_RANKING = [
 # onde linha presente com `pdb` vazio e resposta e alvo ausente e falta.
 #
 # `*_escore_associacao` e `*_sintoma` sao o escore de associacao alvo-doenca do
-# Open Targets, que a etapa 1 calculava e nenhuma saida da fase 3 publicava. Um
+# Open Targets, que a etapa 1 calculava e nenhuma saida da etapa 3 publicava. Um
 # por CANAL, e nao um so para o alvo que decidiu a faixa: o escore e
 # propriedade do ALVO, e publica-lo so no decisor apagaria o caso mais util --
 # medida no alvo da LISTA (sem escore de doenca, porque nao veio do Open

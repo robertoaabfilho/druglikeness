@@ -258,7 +258,7 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
 
     `associacao_por_alvo` mapeia chave do alvo -> {"escore", "sintoma"}: o
     escore de associacao alvo-doenca do Open Targets, que a etapa 1 ja
-    calculava e nenhuma saida da fase 3 publicava. Ele INFORMA e nao ordena:
+    calculava e nenhuma saida da etapa 3 publicava. Ele INFORMA e nao ordena:
     combina-lo com `pchembl` exigiria uma constante que o dado nao calibra, e
     somar um escore de associacao a uma afinidade medida poria duas grandezas
     no mesmo numero.

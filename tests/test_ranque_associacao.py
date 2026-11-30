@@ -5,7 +5,7 @@ Por que isto existe
 -------------------
 A pergunta do produto e a aplicacao de um composto a uma DOENCA ou SINTOMA. O
 Open Targets publica, por par alvo-doenca, o escore de associacao, e a etapa 1
-ja o escrevia em `alvos_enriquecidos.tsv` -- onde ele morria: a fase 3 lia
+ja o escrevia em `alvos_enriquecidos.tsv` -- onde ele morria: a etapa 3 lia
 aquele arquivo so para saber QUAIS alvos sao afirmativos, e o numero mais
 proximo da pergunta do usuario nao aparecia em saida nenhuma.
 
@@ -91,7 +91,7 @@ def test_sem_mapa_nenhum_as_colunas_existem_vazias():
 
 
 def test_a_chave_prefere_uniprot_e_cai_para_o_id():
-    """Mesma ordem de identidade dos outros joins da fase."""
+    """Mesma ordem de identidade dos outros joins da etapa."""
     assoc = {("uniprot", "P31645"): {"escore": "0.9", "sintoma": "depressao"},
              ("id", _SERT): {"escore": "0.42", "sintoma": "dor neuropatica"}}
     por_uniprot = classificar([_prev(alvo_uniprot="P31645")], p_negativo=None,

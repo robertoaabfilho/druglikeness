@@ -19,7 +19,7 @@ Três etapas, com papéis que não se misturam:
 ```
 etapa 1  COLETAR    o que se sabe           -> nunca decide
 etapa 2  O PORTÃO   o que fica marcado      -> quase nunca reprova
-fase 3   RANQUEAR   a ordem usando os alvos -> faixas de evidência
+etapa 3  RANQUEAR   a ordem usando os alvos -> faixas de evidência
 ```
 
 Cada etapa publica a própria tabela com o próprio manifesto ao lado. **Tabela
@@ -48,7 +48,7 @@ flowchart TB
 
     E1["etapa 1 · COLETAR<br/>mods/coletar_evidencias.py<br/><b>nunca decide</b>"]
     E2["etapa 2 · O PORTÃO<br/>mods/aplicar_portao.py<br/><b>quase nunca reprova</b>"]
-    E3["fase 3 · RANQUEAR<br/>mods/ranquear.py<br/><b>faixas de evidência</b>"]
+    E3["etapa 3 · RANQUEAR<br/>mods/ranquear.py<br/><b>faixas de evidência</b>"]
 
     T1["tsv/etapa1/<br/>evidencias.tsv<br/>alvos_enriquecidos.tsv<br/>manifesto.json"]
     T2["tsv/portao/<br/>propriedades.tsv · portao.tsv<br/>alertas_bula.tsv · alvos_anotados.tsv<br/>manifesto.json"]
@@ -71,7 +71,7 @@ flowchart TB
     REDE[("rede<br/>ChEMBL · Open Targets<br/>Reactome · openFDA · UniProt")] -.-> E1 & E2
 ```
 
-**Por que subprocesso, e não um processo só.** Se a fase 3 falhar, a etapa 2
+**Por que subprocesso, e não um processo só.** Se a etapa 3 falhar, a etapa 2
 continua publicada e citável. Rodar tudo num processo deixaria uma falha no
 fim derrubando o que já estava pronto. O custo é carregar o checkpoint duas
 vezes — e ele tem 33,8 MB.
@@ -96,7 +96,7 @@ Execução disparada no terminal aparece no painel; execução disparada no pain
 | `mods/modelo.py` | carrega o PP4CKD e calcula o ECFP4 (Morgan r=2, 4.096 bits) |
 | `mods/evidencias/` | a etapa 1: entrada, evidência medida, prevista, enriquecimento, cache de rede, PDB, manifesto, escrita atômica |
 | `mods/portao/` | a etapa 2: propriedades, ADMET, bula, expressão, decisão |
-| `mods/ranque/` | a fase 3: faixa, zona de domínio, canal negativo |
+| `mods/ranque/` | a etapa 3: faixa, zona de domínio, canal negativo |
 | `mods/openfda_massa.py` | o acervo do openFDA baixado e respondido localmente |
 | `mods/coletar_pdb.py` | a única peça que consulta o UniProt: preenche o cache UniProt → PDB |
 | `mods/anotar_pchembl.py` | acrescenta `pchembl` a `dados/referencias_alvo.tsv`, por junção, sem mexer no conjunto de linhas |
@@ -117,7 +117,7 @@ git clone https://github.com/robertoaabfilho/druglikeness.git
 cd druglikeness
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                                  # 1.075 testes, nenhum usa rede
+python -m pytest -q                                  # 1.078 testes, nenhum usa rede
 ```
 
 Depois:
@@ -305,7 +305,7 @@ porque ela quebraria no meio, depois de horas.
 Duas coisas que ele **não** faz:
 
 - **não instala as opcionais.** `torch` são alguns GB, e o pipeline *degrada*
-  sem ele: a etapa 1 roda só com evidência medida e a fase 3 deixa o canal
+  sem ele: a etapa 1 roda só com evidência medida e a etapa 3 deixa o canal
   negativo `indeterminado`, nunca 0. O que a partida faz é dizer o que a falta
   **desliga** — baixar GB sem pedir seria decidir por você num ponto em que
   você tem alternativa;
@@ -418,7 +418,7 @@ UniProt revela serem a mesma proteína.
 
 A identidade do alvo tem três níveis, na mesma ordem em toda a árvore:
 **UniProt**, depois **ID do ChEMBL**, depois **nome + organismo**. As três
-junções da fase 3 usam essa ordem; se divergissem, o join erraria em silêncio.
+junções da etapa 3 usam essa ordem; se divergissem, o join erraria em silêncio.
 
 Opcionalmente enriquece a lista de alvos (Open Targets com escore ≥ 0,4;
 Reactome por via, com teto de 150 proteínas). Sintoma → EFO **nunca é escolhido
@@ -432,7 +432,7 @@ recebe evidência **medida** — que ranqueia em `1b`, acima de qualquer previs�
 "sem atividade". Quanto do espectro fica fora do modelo sai medido no
 manifesto (`contagens.teto_do_modelo`; veja *Limitações conhecidas*).
 
-Entrar na lista **não é ser ranqueado**: a fase 3 separa procedência por
+Entrar na lista **não é ser ranqueado**: a etapa 3 separa procedência por
 sub-faixa, e alvo do enriquecimento só alcança `1b`, `2b` ou `3` — nunca as
 faixas do alvo que você declarou. É isso que torna seguro coletar largo.
 
@@ -491,7 +491,7 @@ Quatro tabelas saem daqui:
 uma linha por ligante: um alvo de expressão baixa não reprova um ligante,
 porque o ligante pode ter outros alvos.
 
-### Fase 3 — ranquear (`mods/ranquear.py`)
+### Etapa 3 — ranquear (`mods/ranquear.py`)
 
 A ordem vem de uma chave lexicográfica — **classe de evidência, procedência do
 alvo, valor** — sem nenhuma constante arbitrada:
@@ -514,7 +514,7 @@ fica `indeterminado`, nunca 0.
 
 #### `lista.tsv` é o produto; as outras duas são a auditoria
 
-A fase 3 publica **quatro** arquivos. `lista.tsv` tem **todos os compostos da
+A etapa 3 publica **quatro** arquivos. `lista.tsv` tem **todos os compostos da
 lista original** numa tabela só, na mesma ordem lexicográfica — é o que se
 entrega. `ranking.tsv` (quem ordena) e `nao_ranqueados.tsv` (quem não ordena, e
 por quê) são disjuntos, e são o rastro de auditoria.
@@ -646,7 +646,7 @@ python -m mods.ranquear ... --pdb dados/pdb_por_uniprot.tsv
 ```
 
 O coletor é a **única** peça deste caminho que toca a rede, e existe separado
-por isso: a fase 3 publica a coluna lendo o arquivo e continua sem consultar
+por isso: a etapa 3 publica a coluna lendo o arquivo e continua sem consultar
 serviço nenhum — o que é o que permite a procedência do ranking ser fixa e a
 repetição conferir a entrada por MD5 (`pdb_md5` entra no manifesto). O cache
 vai ao disco **a cada 25 respostas novas**, por escrita atômica: uma coleta de
@@ -696,7 +696,7 @@ As quatro primeiras descrevem a **mesma linha** que deu o `pchembl` publicado �
 colar o texto de um ensaio no número de outro seria citação falsa.
 `medida_n_ensaios` é a única agregação, porque a pergunta dele não cabe numa
 linha só; ele conta pela identidade da proteína (UniProt, depois ChEMBL, depois
-nome+organismo — a mesma ordem dos outros joins da fase), senão o mesmo gene
+nome+organismo — a mesma ordem dos outros joins da etapa), senão o mesmo gene
 com dois rótulos do ChEMBL sairia como dois pares de um ensaio. Conta também a
 medida sem `pchembl` comparável, porque ela **foi** um ensaio; o que ela não faz
 é ordenar, e `medida_sem_pchembl` continua marcando o caso.
@@ -941,7 +941,7 @@ há processo filho nenhum e a questão não existe.
 ## Testes
 
 ```bash
-python -m pytest -q      # 1.075 testes
+python -m pytest -q      # 1.078 testes
 ```
 
 Nenhum usa rede — a fixture `sem_rede` bloqueia socket de internet e falha o

@@ -421,7 +421,7 @@ def test_o_relatorio_separa_quem_entrou_dentro_e_fora_do_modelo():
 # Espectro de alvos, decisao 1: o enriquecimento roda sempre
 # ===========================================================================
 # "O enriquecimento roda sempre, sem parada para revisao, com os parametros
-# abertos." E seguro para o topo do ranking porque a fase 3 separa procedencia
+# abertos." E seguro para o topo do ranking porque a etapa 3 separa procedencia
 # por SUB-FAIXA: alvo pedido ordena em `2a`, alvo do enriquecimento em `2b`, e
 # `2a` vem antes. Coletar largo nao e ranquear largo.
 #

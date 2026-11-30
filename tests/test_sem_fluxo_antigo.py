@@ -170,3 +170,53 @@ def test_a_procedencia_nao_carrega_caminho_absoluto_de_destino():
     dados = json.loads(caminho.read_text(encoding="utf-8"))
     for entrada in dados["entradas"]:
         assert not entrada.get("destino", "").startswith("/"), entrada["papel"]
+
+
+# ===========================================================================
+# As tres etapas se chamam ETAPA. "fase 3" e heranca de modelo anterior.
+# ===========================================================================
+# O pipeline tem TRES ETAPAS, numeradas 1, 2 e 3. "fase 3" sobrou de um
+# desenho anterior em que a terceira parte nao era uma etapa do mesmo pipeline,
+# e ficou. Nao e cosmetica: duas palavras para a mesma coisa fazem o leitor
+# procurar uma distincao que nao existe, e `--a-partir-de` / `--somente` so
+# aceitam `etapa1`, `portao` e `ranking` -- nunca aceitaram "fase" nenhuma.
+#
+# O usuario pediu a correcao mais de uma vez. Esta guarda existe para que a
+# proxima vez nao aconteca.
+import re
+
+_RE_FASE = re.compile(r"\bfase[ _-]?3\b", re.IGNORECASE)
+
+# A UNICA excecao: o nome de um arquivo de desenho e a identidade dele, nao um
+# nome de etapa. Renomear a citacao nao renomeia o documento.
+ONDE_FASE_E_NOME_DE_ARQUIVO = re.compile(r"\d{4}-\d{2}-\d{2}-fase3-[\w-]+\.md")
+
+
+def test_nada_chama_a_terceira_etapa_de_fase():
+    achados = []
+    for rel, texto in _fontes():
+        if rel == "tests/test_sem_fluxo_antigo.py":
+            continue
+        limpo = ONDE_FASE_E_NOME_DE_ARQUIVO.sub("", texto)
+        for n, linha in enumerate(limpo.splitlines(), 1):
+            if _RE_FASE.search(linha):
+                achados.append(f"{rel}:{n}: {linha.strip()[:90]}")
+    assert not achados, (
+        'a terceira parte do pipeline e a ETAPA 3, nunca "fase 3":\n  '
+        + "\n  ".join(achados))
+
+
+def test_a_guarda_do_nome_morde():
+    """Prova que o detector nao passa por vacuidade."""
+    for texto in ("a fase 3 ordena", "FASE 3", "fase3/ranquear.py", "fase_3"):
+        assert _RE_FASE.search(texto), texto
+    # E nao morde o nome do arquivo de desenho, que e a excecao declarada.
+    nome = "docs/superpowers/specs/2026-11-26-fase3-ranqueamento-design.md"
+    assert not _RE_FASE.search(ONDE_FASE_E_NOME_DE_ARQUIVO.sub("", nome))
+
+
+def test_a_procedencia_publicada_diz_etapa3():
+    """`procedencia` e coluna PUBLICADA: ela sai em toda linha de `lista.tsv`.
+    Dizer `fase3/ranquear.py` ali imprime o nome errado no produto."""
+    from mods.ranquear import procedencia_do_ranking
+    assert procedencia_do_ranking() == "etapa3/ranquear.py"

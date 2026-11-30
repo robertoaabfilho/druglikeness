@@ -3,7 +3,7 @@
 """
 ranquear.py
 
-Fase 3: ordena compostos pela evidencia de alvo da etapa 1, em faixas
+Etapa 3: ordena compostos pela evidencia de alvo da etapa 1, em faixas
 lexicograficas, e publica `ranking.tsv`, `nao_ranqueados.tsv` e o
 `manifesto.json` dentro de `--saida`.
 
@@ -74,7 +74,7 @@ LOTE = 512
 NOME_MANIFESTO_REPETICAO = "manifesto_repeticao.json"
 
 # Chaves que, se mudarem, fazem a repeticao dar outro arquivo. As da etapa 1
-# nao servem: esta fase nao consulta servico nenhum, e depende do PP4CKD, que
+# nao servem: esta etapa nao consulta servico nenhum, e depende do PP4CKD, que
 # a etapa 2 nao conhece.
 VERSOES_DA_REPETICAO = ("rdkit", "torch", "pp4ckd_md5", "rotulos_md5",
                         "evidencias_md5", "portao_md5", "alvos_md5", "pdb_md5",
@@ -102,7 +102,7 @@ CONDICIONAIS = (("portao", "portao_md5"), ("alvos", "alvos_md5"),
 
 
 class Modelo(NamedTuple):
-    """O PP4CKD como esta fase o usa, com a costura que os testes substituem.
+    """O PP4CKD como esta etapa o usa, com a costura que os testes substituem.
 
     `prever` recebe uma lista de fingerprints e devolve a matriz de
     probabilidades (um composto por linha, um alvo por coluna). A rede fica
@@ -125,7 +125,7 @@ def _inteiro_positivo(texto: str) -> int:
 def analisar(argv=None):
     ap = argparse.ArgumentParser(
         prog="ranquear.py",
-        description="Fase 3: ordena compostos pela evidencia de alvo.")
+        description="Etapa 3: ordena compostos pela evidencia de alvo.")
     ap.add_argument("--evidencias", required=True, metavar="TSV",
                     help="evidencias.tsv da etapa 1")
     ap.add_argument("--saida", required=True, metavar="DIR",
@@ -139,7 +139,7 @@ def analisar(argv=None):
                     help="alvos_enriquecidos.tsv da etapa 1")
     ap.add_argument("--pdb", metavar="TSV",
                     help="cache UniProt->PDB de `mods/coletar_pdb.py`. Sem "
-                         "isto a coluna alvo_pdb sai vazia -- esta fase nao "
+                         "isto a coluna alvo_pdb sai vazia -- esta etapa nao "
                          "consulta servico nenhum")
     ap.add_argument("--limite", type=_inteiro_positivo, metavar="N",
                     help="usar so os N primeiros compostos")
@@ -203,7 +203,7 @@ def _erro_de_checkpoint(checkpoint, manifesto_etapa1) -> str | None:
     """Mensagem quando o checkpoint nao e o que a etapa 1 usou, ou None.
 
     `p_afirmativo` vem de `evidencias.tsv`, publicado pela etapa 1; o
-    `p_negativo` vem do forward desta fase. Se sairem de checkpoints
+    `p_negativo` vem do forward desta etapa. Se sairem de checkpoints
     diferentes, a multiplicacao combina dois modelos num numero so, e a ordem
     passa a depender de qual par de arquivos estava em disco."""
     if not (checkpoint and manifesto_etapa1):
@@ -241,7 +241,7 @@ def _validar(args) -> str | None:
     if quer_canal and not args.manifesto_etapa1:
         return ("--checkpoint sem --manifesto-etapa1: sem ele nao ha como "
                 "conferir que `p_afirmativo` (da etapa 1) e `p_negativo` "
-                "(desta fase) vem do MESMO modelo, e a ordem passaria a "
+                "(desta etapa) vem do MESMO modelo, e a ordem passaria a "
                 "depender de quais arquivos estavam em disco")
     erro = _erro_de_checkpoint(args.checkpoint, args.manifesto_etapa1)
     if erro:
@@ -261,7 +261,7 @@ def _validar(args) -> str | None:
         return (f"--saida tem de ser um diretorio; {args.saida} e um arquivo "
                 "que existe")
     # Por NOME de saida, e nao por diretorio: o manifesto da etapa 1 chama-se
-    # `manifesto.json`, que e exatamente um dos arquivos que esta fase publica,
+    # `manifesto.json`, que e exatamente um dos arquivos que esta etapa publica,
     # e ele e a chave de repeticao DELA.
     publicados = {(destino / n).resolve()
                   for n in (NOME_RANKING, NOME_NAO_RANQUEADOS,
@@ -643,7 +643,7 @@ def _associacao_por_alvo(caminho) -> dict:
 
     A etapa 1 ja calculava o `escore_associacao` do Open Targets -- o numero
     mais proximo da pergunta do usuario (este alvo esta ligado a esta doenca?)
-    -- e nenhuma saida da fase 3 o publicava: este arquivo era lido so para
+    -- e nenhuma saida da etapa 3 o publicava: este arquivo era lido so para
     saber QUAIS alvos sao afirmativos.
 
     Cada alvo entra sob TODAS as chaves que a linha permite (ID do ChEMBL e
@@ -854,7 +854,7 @@ def main(argv=None) -> int:
     try:
         associacao = _associacao_por_alvo(args.alvos)
         # So LEITURA de arquivo: o PDB vem do cache que `mods/coletar_pdb.py`
-        # gravou, e nunca da rede. Esta fase nao consulta servico nenhum, e e
+        # gravou, e nunca da rede. Esta etapa nao consulta servico nenhum, e e
         # isso que faz `procedencia_do_ranking` poder ser fixa.
         pdb_por_uniprot = {k: v["pdb"] for k, v in
                            mod_pdb.ler_cache(args.pdb).items()} if args.pdb \
@@ -1059,9 +1059,9 @@ def main(argv=None) -> int:
 
 
 def procedencia_do_ranking() -> str:
-    """Quem produziu a linha. Fixo: esta fase nao consulta servico nenhum --
+    """Quem produziu a linha. Fixo: esta etapa nao consulta servico nenhum --
     ela ordena o que a etapa 1 mediu e previu."""
-    return "fase3/ranquear.py"
+    return "etapa3/ranquear.py"
 
 
 if __name__ == "__main__":

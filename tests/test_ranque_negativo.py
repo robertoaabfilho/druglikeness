@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""O canal negativo deduzido da fase 3.
+"""O canal negativo deduzido da etapa 3.
 
 Rotulos sinteticos em `tests/dados/rotulos_minimo.tsv`: nenhum teste depende do
 `target_labels.tsv` real, que nao esta no repositorio.

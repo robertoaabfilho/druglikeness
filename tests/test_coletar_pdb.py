@@ -2,7 +2,7 @@
 """O coletor do cache UniProt -> PDB.
 
 Ele e a UNICA peca deste caminho que toca a rede, e existe separada por isso:
-a fase 3 publica `alvo_pdb` lendo o cache, e continua sem consultar servico
+a etapa 3 publica `alvo_pdb` lendo o cache, e continua sem consultar servico
 nenhum -- o que e o que permite a `procedencia_do_ranking` ser fixa.
 
 Nenhum teste usa rede: o buscador e injetado.

@@ -2,7 +2,7 @@
 """
 vistas.py - recortes das tabelas para a tela. Funcoes puras.
 
-Nada aqui decide: as faixas foram atribuidas pela fase 3, o veredito pelo
+Nada aqui decide: as faixas foram atribuidas pela etapa 3, o veredito pelo
 portao, a expressao pela etapa 2. Estas funcoes agrupam, filtram e nomeiam --
 e o lugar onde errar seria mentir sobre o que a tabela diz.
 
@@ -23,7 +23,7 @@ import pandas as pd
 from mods.ranque.faixa import FAIXAS
 
 # O que cada faixa significa, na linguagem de quem vai citar o resultado.
-# Vem do desenho da fase 3, nao de rotulo inventado na tela.
+# Vem do desenho da etapa 3, nao de rotulo inventado na tela.
 LEGENDAS = {
     "1a": "evidencia MEDIDA (ChEMBL) sobre um alvo que VOCE declarou; "
           "ordena por pchembl",

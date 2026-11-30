@@ -133,7 +133,7 @@ def test_rotulos_trazem_n_ativos_porque_a_confianca_depende_dele(arquivo_de_rotu
 
 def test_rotulos_preservam_organismo_porque_alvo_nao_humano_e_de_primeira_classe(
         arquivo_de_rotulos):
-    """Dos 7.676 alvos reais, 3.536 nao sao humanos. O canal negativo da fase 3
+    """Dos 7.676 alvos reais, 3.536 nao sao humanos. O canal negativo da etapa 3
     e deduzido justamente por organismo."""
     rotulos = modelo.carregar_rotulos(arquivo_de_rotulos)
     assert rotulos[4]["organismo"] == "Mycobacterium tuberculosis"

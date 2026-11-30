@@ -11,7 +11,7 @@ para cada um dos 7.676 alvos do ChEMBL 36:
 Pesos pre-treinados do PP4CKD (Zenodo 10.5281/zenodo.23147411; pesos
 CC-BY-4.0, codigo Apache-2.0). Dos 7.676 alvos, 4.140 sao de *Homo sapiens* e
 3.536 nao sao -- **alvo nao humano e de primeira classe** aqui, e e disso que
-o canal negativo da fase 3 e deduzido.
+o canal negativo da etapa 3 e deduzido.
 
 TRES COISAS QUE NAO SAO DETALHE
 -------------------------------

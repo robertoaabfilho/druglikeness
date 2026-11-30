@@ -13,7 +13,7 @@ Por que tabelas diferentes
   vazio em cada linha -- justamente o que torna `pchembl` a unica coluna
   comparavel.
 * `portao`: uma linha por LIGANTE, so o veredito. Separada de `propriedades`
-  porque e a tabela que a fase 3 le, e ela tem de caber na tela.
+  porque e a tabela que a etapa 3 le, e ela tem de caber na tela.
 * `alertas_bula`: uma linha por ACHADO (ligante, secao, termo). O rastro e o
   produto: sem o trecho e a secao, "tem alerta" nao se confere.
 * `alvos_anotados`: uma linha por ALVO. Expressao e propriedade do alvo.

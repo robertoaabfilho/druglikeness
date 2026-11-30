@@ -113,7 +113,7 @@ def bloco_alvos_enriquecidos(cfg):
     """Revisar a lista que a etapa 1 enriqueceu. FERRAMENTA, nao portao.
 
     Fica em Operar porque e escrita. Tirar um alvo estreita o conjunto de
-    alvos afirmativos da fase 3 -- nao reprova ligante nenhum: quem perder o
+    alvos afirmativos da etapa 3 -- nao reprova ligante nenhum: quem perder o
     unico alvo cai para a faixa 3 e aparece em `nao_ranqueados` com o motivo.
     """
     if cfg is None:
@@ -126,7 +126,7 @@ def bloco_alvos_enriquecidos(cfg):
         return
     st.markdown("**Lista de alvos enriquecidos** "
                 f"— {len(df):,} alvos em `{caminho}`")
-    st.caption("Editar aqui estreita ou amplia o que a fase 3 considera alvo "
+    st.caption("Editar aqui estreita ou amplia o que a etapa 3 considera alvo "
                "afirmativo. Nao reprova ligante: quem ficar sem alvo cai para "
                "a faixa 3 e aparece em `nao_ranqueados` com o motivo.")
     editado = st.data_editor(df, num_rows="dynamic", key="editor_alvos",
@@ -512,12 +512,14 @@ def barra_lateral():
         st.markdown("### As tres etapas")
         st.markdown(
             "Cada etapa roda como **processo separado** e publica a propria "
-            "tabela com o proprio manifesto ao lado. Se a fase 3 falhar, a "
+            "tabela com o proprio manifesto ao lado. Se a etapa 3 falhar, a "
             "etapa 2 continua publicada e citavel — e por isso que o "
             "orquestrador chama por subprocesso.")
         for i, etapa in enumerate(estrutura.etapas(), start=1):
-            rotulo = "fase 3" if etapa["id"] == "ranking" else f"etapa {i}"
-            st.markdown(f"**{rotulo} · `{etapa['id']}`**")
+            # As tres sao ETAPAS, numeradas pela ordem em que rodam. A
+            # terceira tinha nome herdado de um desenho anterior e um rotulo de
+            # caso especial aqui; nao tem mais.
+            st.markdown(f"**etapa {i} · `{etapa['id']}`**")
             st.caption(etapa["descricao"])
             st.markdown(f"- roda: `{etapa['script']}`\n"
                         f"- escreve: `{etapa['saida']}`\n"

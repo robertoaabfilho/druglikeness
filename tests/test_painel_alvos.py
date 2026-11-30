@@ -4,7 +4,7 @@ T7 -- revisar a lista de alvos enriquecidos. FERRAMENTA, nao portao.
 
 A etapa 1 publica `alvos_enriquecidos.tsv`: os alvos que o pesquisador
 declarou mais os que o Open Targets e o Reactome acrescentaram. Editar essa
-lista estreita ou amplia o que a fase 3 considera alvo afirmativo -- e
+lista estreita ou amplia o que a etapa 3 considera alvo afirmativo -- e
 **nao reprova ligante nenhum**. Um ligante que perde um alvo pode ter outros;
 se nao tiver, ele cai para a faixa 3 e aparece em `nao_ranqueados` com o
 motivo, nunca descartado em silencio.
@@ -101,7 +101,7 @@ def test_gravar_mantem_coluna_extra_no_fim(tmp_path):
 
 
 def test_gravar_recusa_lista_vazia(tmp_path):
-    """Lista sem nenhum alvo jogaria a fase 3 inteira para a faixa 3: nada
+    """Lista sem nenhum alvo jogaria a etapa 3 inteira para a faixa 3: nada
     ranquearia, e a tela diria "rodou e nada qualificou" sobre um resultado
     que foi causado por uma linha apagada sem querer."""
     caminho = _gravado(tmp_path)

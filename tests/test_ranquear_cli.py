@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""O CLI da fase 3: faixas, as duas tabelas e a publicacao atomica.
+"""O CLI da etapa 3: faixas, as duas tabelas e a publicacao atomica.
 
 Nenhum teste usa rede nem exige checkpoint ou `target_labels.tsv` reais.
 """
@@ -669,7 +669,7 @@ def test_repeticao_recusa_manifesto_sem_os_md5_de_entrada(tmp_path, capsys):
 
 
 def test_saida_nao_sobrescreve_o_manifesto_da_etapa_1(tmp_path, capsys):
-    """O manifesto da etapa 1 e a chave de repeticao dela: publicar o da fase
+    """O manifesto da etapa 1 e a chave de repeticao dela: publicar o da etapa
     3 em cima dele apaga um artefato citavel."""
     evid = _evidencias(tmp_path, [_ev("a", "A" * 27)])
     destino = tmp_path / "etapa1"
@@ -1321,11 +1321,11 @@ def test_referencia_sem_pchembl_nomeia_o_vizinho_sem_a_forca(tmp_path):
 
 
 # ===========================================================================
-# `ligantes.tsv` sem `inchikey_parental`: a fase 3 deriva, como a etapa 1
+# `ligantes.tsv` sem `inchikey_parental`: a etapa 3 deriva, como a etapa 1
 # ===========================================================================
 def test_a_fase_3_deriva_a_chave_parental_do_smiles(tmp_path):
     """A etapa 1 exige so `nome` e `smiles` e DERIVA `inchikey_parental` do
-    SMILES; a fase 3 lia a coluna pronta e, nao a achando, devolvia mapa
+    SMILES; a etapa 3 lia a coluna pronta e, nao a achando, devolvia mapa
     vazio. O efeito, medido no painel de 20 antibioticos contra GBS: dois
     compostos desapareceram de `lista.tsv` (18 de 20, nem em
     `nao_ranqueados`), a coluna `smiles` saiu vazia em todas as linhas e o

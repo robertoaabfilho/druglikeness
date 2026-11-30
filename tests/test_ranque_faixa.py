@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Faixa de evidencia e chave de ordem da fase 3.
+"""Faixa de evidencia e chave de ordem da etapa 3.
 
 Desenho: docs/superpowers/specs/2026-11-26-fase3-ranqueamento-design.md
 """
@@ -201,7 +201,7 @@ def test_a_ordem_nao_e_rompida_por_um_valor_nao_finito():
 
 
 # ===========================================================================
-# Espectro de alvos: a fase 3 com alvo fora do modelo
+# Espectro de alvos: a etapa 3 com alvo fora do modelo
 # ===========================================================================
 # A razao de ser da decisao 2: o alvo entra na lista sem receber previsao, e a
 # evidencia MEDIDA nele ranqueia em `1b` -- acima de qualquer previsao, em

@@ -13,14 +13,14 @@ Regras
   ID, outro por nome) sao dobrados e relatados: a tabela tem uma linha por
   evidencia, e a linha repetida pareceria um segundo ensaio.
 * O ligante casa pela InChIKey completa (estereo incluso).
-* Todo registro e mantido e rotulado; nada e descartado aqui. A fase 2 decide.
+* Todo registro e mantido e rotulado; nada e descartado aqui. A etapa 2 decide.
   Rotulos: `relacao` (um `>` e limite, nao medida), `triagem_hts`, `unidade`,
   `tipo_ensaio` e, em `procedencia`, `estereoisomero` quando a molecula
   ensaiada nao e a do ligante.
 * `correspondencia_ligante` traz a `correspondencia` da fonte: "exata" ou
   "estereoisomero". Um estereoisomero NAO e uma correspondencia de identidade:
   e outro composto, e a atividade medida nele nao e a do ligante. As linhas
-  ficam (a fase 2 decide) mas filtraveis por esta coluna, sem ler prosa.
+  ficam (a etapa 2 decide) mas filtraveis por esta coluna, sem ler prosa.
   Linhas previstas deixam a coluna vazia.
 * `valor` e `unidade` NAO sao comparaveis entre linhas (120 nM e 78% nao se
   ordenam). `pchembl` e a unica coluna comparavel.

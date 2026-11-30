@@ -44,7 +44,7 @@ MODULO_DO_PACOTE = {
 # saber o que perde se nao baixar.
 DESLIGA_SEM = {
     "torch": "a evidencia PREVISTA (PP4CKD): a etapa 1 roda em modo degradado, "
-             "so com evidencia medida, e a fase 3 nao calcula o canal "
+             "so com evidencia medida, e a etapa 3 nao calcula o canal "
              "negativo -- a coluna sai `indeterminado`, nunca 0",
     "admet-ai": "as 104 colunas de ADMET da etapa 2; os criterios que dependem "
                 "delas saem `indeterminado`",

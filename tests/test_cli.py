@@ -514,7 +514,7 @@ def test_largura_do_checkpoint_divergente_falha_limpo(tmp_path, modelo_falso,
 
 
 def test_o_manifesto_da_etapa_1_registra_o_dispositivo(tmp_path):
-    """A fase 3 avisa quando o dispositivo muda; a etapa 1 nao registrava
+    """A etapa 3 avisa quando o dispositivo muda; a etapa 1 nao registrava
     nenhum. Era a unica etapa que podia pegar a GPU em silencio E a unica cujo
     manifesto nao podia dizer que pegou -- nem o modo de repeticao detectaria.
     Agora ela e CPU por construcao, e o manifesto prova qual foi."""

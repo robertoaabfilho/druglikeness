@@ -3,12 +3,12 @@
 """
 coletar_pdb.py
 
-Preenche o cache UniProt -> PDB que a fase 3 le para publicar `alvo_pdb`.
+Preenche o cache UniProt -> PDB que a etapa 3 le para publicar `alvo_pdb`.
 
 Esta e a UNICA peca deste caminho que toca a rede, e existe separada por isso:
-a fase 3 publica a coluna lendo o arquivo, e continua sem consultar servico
+a etapa 3 publica a coluna lendo o arquivo, e continua sem consultar servico
 nenhum -- o que e o que permite `procedencia_do_ranking` ser fixa e a
-repeticao da fase conferir a entrada por MD5.
+repeticao da etapa conferir a entrada por MD5.
 
     python -m mods.coletar_pdb --entrada saida/evidencias.tsv \\
         --cache dados/pdb_por_uniprot.tsv
@@ -42,7 +42,7 @@ COLUNAS_DE_UNIPROT = ("alvo_uniprot", "uniprot")
 def analisar(argv=None):
     ap = argparse.ArgumentParser(
         prog="coletar_pdb",
-        description="cache UniProt -> PDB para a coluna alvo_pdb da fase 3")
+        description="cache UniProt -> PDB para a coluna alvo_pdb da etapa 3")
     ap.add_argument("--entrada", metavar="TSV", action="append", required=True,
                     help="TSV com coluna alvo_uniprot ou uniprot; pode "
                          "repetir")

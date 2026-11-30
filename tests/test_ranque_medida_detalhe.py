@@ -104,7 +104,7 @@ def test_n_ensaios_conta_a_medida_sem_pchembl_do_mesmo_alvo():
 def test_n_ensaios_junta_pelo_uniprot_quando_ha_um():
     """Mesma proteina, dois rotulos do ChEMBL: um ensaio cada, dois no par.
 
-    A chave e a mesma dos outros joins da fase (UniProt primeiro, ChEMBL
+    A chave e a mesma dos outros joins da etapa (UniProt primeiro, ChEMBL
     depois), ou a contagem erraria em silencio."""
     r = classificar([_med(8.2, alvo="CHEMBL233", alvo_uniprot="P35372"),
                      _med(7.5, alvo="CHEMBL4296058", alvo_uniprot="P35372")],
