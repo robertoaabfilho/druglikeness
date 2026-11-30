@@ -117,7 +117,7 @@ git clone https://github.com/robertoaabfilho/druglikeness.git
 cd druglikeness
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                                  # 1.109 testes, nenhum usa rede
+python -m pytest -q                                  # 1.123 testes, nenhum usa rede
 ```
 
 Depois:
@@ -565,9 +565,38 @@ nenhuma linha; aí o bloco `medida_*` cita o ensaio de `pchembl` mais próximo
 dele, e é por isso que `medida_agregacao` existe — para o leitor saber que o
 número é agregado e não a citação exata.
 
-O antialvo não é declarado, é **deduzido**: alvo não afirmativo ∧ organismo ≠
-*Homo sapiens* ∧ ≥ 50 moléculas de treino ∧ não é ortólogo de um alvo
-afirmativo. Com `--sem-canal-negativo` ele sai da conta; sem `torch`, o canal
+O antialvo não é declarado, é **deduzido**, e tem **duas partes desligáveis
+em separado**:
+
+| parte | o que entra | padrão | medido no controle de 12 |
+|---|---|---|---|
+| não humano | alvo não afirmativo, com organismo preenchido, ≥ 50 moléculas de treino, **de espécie diferente de toda espécie declarada** | **ligada** | **0,8056** |
+| humano | alvo humano que não é afirmativo — não foi pedido nem veio do enriquecimento | **desligada** (`--com-antialvo-humano`) | 0,7778 com ela; **0,6944** só com ela |
+
+Sem canal nenhum: `0,7500`. O padrão segue a medição: a parte humana **custa
+0,028 de AUC**, e sozinha fica abaixo de não ter canal. O motivo tem nome —
+atividade humana não pedida está associada a **tratar**, e a amitriptilina
+pontua `0,910` no canal com humano. Punir isso repetiria o erro do PAINS na
+etapa 2. A parte existe, é ligável, e o manifesto registra qual rodou.
+
+**A guarda de espécie** compara o nome do organismo com contenção nos dois
+sentidos, porque o ChEMBL rotula o mesmo organismo em três granularidades —
+`Streptococcus`, `Streptococcus agalactiae`, `Streptococcus agalactiae serotype
+V (strain …)`. Um táxon que **contém** a espécie declarada não é "outra
+espécie": um ensaio de célula inteira rotulado só com o gênero pode ter sido
+feito na própria espécie declarada. Outra espécie do mesmo gênero **entra** —
+*S. pneumoniae* é antialvo de quem pediu *S. agalactiae*.
+
+Isso corrige um caso real: no painel de GBS, a guarda antiga comparava **nome
+de alvo** exato, `"Streptococcus"` não é igual a `"Streptococcus agalactiae"`,
+e a penicilina G levava `p_negativo 0,764` do alvo de organismo
+`CHEMBL612313 Streptococcus` — o gênero do alvo que o usuário pediu. Com a
+guarda de espécie ela cai para `0,701`. O controle de 12 não pode medir esse
+caso, porque todos os 9 alvos dele são humanos; ali a guarda é inerte e a AUC
+sai idêntica à de antes.
+
+A guarda de **ortólogo por nome de alvo** continua: ela cobre o `CHEMBL304`
+(NET de rato) quando o NET humano foi pedido. Com `--sem-canal-negativo` ele sai da conta; sem `torch`, o canal
 fica `indeterminado`, nunca 0.
 
 #### `lista.tsv` é o produto; as outras duas são a auditoria
@@ -1012,7 +1041,7 @@ há processo filho nenhum e a questão não existe.
 ## Testes
 
 ```bash
-python -m pytest -q      # 1.109 testes
+python -m pytest -q      # 1.123 testes
 ```
 
 Nenhum usa rede — a fixture `sem_rede` bloqueia socket de internet e falha o

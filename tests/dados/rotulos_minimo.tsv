@@ -4,3 +4,7 @@ target_idx	chembl_id	pref_name	organism	target_type	active_molecules
 2	CHEMBL5555	Dihydrofolate reductase	Plasmodium falciparum	SINGLE PROTEIN	12
 3	CHEMBL222	Noradrenaline transporter	Homo sapiens	SINGLE PROTEIN	1000
 4	CHEMBL304	Noradrenaline transporter	Rattus norvegicus	SINGLE PROTEIN	500
+5	CHEMBL614622	Streptococcus agalactiae	Streptococcus agalactiae	ORGANISM	57
+6	CHEMBL612313	Streptococcus	Streptococcus	ORGANISM	800
+7	CHEMBL347	Streptococcus pneumoniae	Streptococcus pneumoniae	ORGANISM	2000
+8	CHEMBL4295618	Enoyl-ACP reductase II	Streptococcus agalactiae serotype V (strain ATCC BAA-611 / 2603 V/R)	SINGLE PROTEIN	900

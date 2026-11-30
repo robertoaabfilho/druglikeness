@@ -134,3 +134,64 @@ def test_a_ordem_do_ranking_poe_a_duloxetina_antes_do_ciprofloxacino():
                             p["nome"]))
     nomes = [p["nome"] for p in ordem]
     assert nomes.index("duloxetine") < nomes.index("ciprofloxacin")
+
+
+# ===========================================================================
+# A regra pedida para o canal negativo, medida
+# ===========================================================================
+# O usuario especificou o canal como: alvos NAO humanos de especie diferente da
+# declarada (do mesmo genero ou nao) MAIS alvos humanos que nao entraram no
+# enriquecimento. A primeira parte foi implementada e a segunda tambem, cada
+# uma desligavel -- e as duas foram MEDIDAS aqui antes de qualquer padrao ser
+# escolhido.
+#
+# Medido com o `ecfp4_fold_4.pt` real sobre os 12 do controle, 9 alvos pedidos,
+# todos humanos:
+#
+#   sem canal                                  0,7500
+#   antigo (nao humano, guarda de nome)        0,8056   <- o 0,806 do adendo
+#   (a) nao humano de outra ESPECIE            0,8056   identico
+#   (a) + (b) com humano nao afirmativo        0,7778   PIORA
+#   so (b) humano nao afirmativo               0,6944   pior que nao ter canal
+#
+# (a) sai identico neste controle porque o unico organismo declarado e `Homo
+# sapiens`: a guarda de especie nao tem o que remover do lado nao humano. Ela
+# nao e inerte em geral -- no painel de GBS ela remove `CHEMBL612313
+# Streptococcus`, o GENERO do alvo declarado, e a penicilina G cai de
+# p_negativo 0,764 para 0,701. Este controle nao pode medir isso, porque nao
+# tem alvo nao humano declarado.
+def test_a_variante_a_reproduz_o_canal_antigo_neste_controle():
+    """A coluna `p_negativo` da fixture FOI recalculada com a variante (a) e
+    bate com a antiga em 1e-6 -- a guarda de especie nao remove nada quando o
+    organismo declarado e `Homo sapiens`."""
+    previsoes = _previsoes()
+    assert _auc(_escores(previsoes, com_canal=True), previsoes) == \
+        pytest.approx(0.8056, abs=0.0001)
+
+
+def test_a_parte_humana_piora_a_ordem_neste_conjunto():
+    """A medicao que o usuario pediu antes de escolher o padrao. A parte (b)
+    custa 0,028 de AUC: 0,7778 contra 0,8056 sem ela.
+
+    O motivo tem nome e esta no adendo: atividade humana nao pedida esta
+    associada a TRATAR, nao a atrapalhar -- a amitriptilina pontua 0,910 no
+    canal com humano. Punir isso repetiria o erro do PAINS na etapa 2."""
+    previsoes = _previsoes()
+    escores = {}
+    for previsao in previsoes:
+        resultado = classificar(
+            _linhas_de_evidencia(previsao),
+            p_negativo=float(previsao["p_negativo_com_humano"]))
+        escores[previsao["nome"]] = resultado["valor"]
+    assert _auc(escores, previsoes) == pytest.approx(0.7778, abs=0.0001)
+
+
+def test_a_parte_humana_esta_desligada_no_padrao_da_mascara():
+    """O padrao segue a medicao, nao a suposicao. A regra pedida existe e e
+    ligavel; o manifesto registra qual foi usada."""
+    import inspect
+
+    from mods.ranque import negativo
+    parametros = inspect.signature(negativo.mascara).parameters
+    assert parametros["com_humano"].default is False
+    assert parametros["com_nao_humano"].default is True

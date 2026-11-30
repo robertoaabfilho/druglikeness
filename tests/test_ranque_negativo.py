@@ -120,3 +120,93 @@ def test_rotulo_com_n_ativos_vazio_nao_entra_no_canal():
     `int("" or 0)` virar 0 e, pior, nao pode levantar."""
     rotulos = [{**ROTULOS[IDX_NAO_HUMANO_FORTE], "n_ativos": ""}]
     assert not mascara(rotulos, [])[0]
+
+
+# ===========================================================================
+# As tres partes do canal, separadas e desligaveis
+# ===========================================================================
+# A regra pedida pelo usuario: depois de ele declarar os alvos e o pipeline
+# enriquecer, o canal negativo e composto por
+#
+#   (a) alvos NAO humanos de ESPECIE DIFERENTE da declarada -- do mesmo genero
+#       ou nao;
+#   (b) alvos HUMANOS que nao entraram no enriquecimento.
+#
+# As duas sao desligaveis separadamente, porque (b) contradiz uma medicao
+# anterior (AUC 0,694 contra 0,750 sem canal) e e preciso poder medir uma sem a
+# outra.
+IDX_GBS = 5                 # Streptococcus agalactiae, 57 ativos
+IDX_GENERO = 6              # "Streptococcus" -- o GENERO, 800 ativos
+IDX_OUTRA_ESPECIE = 7       # S. pneumoniae, outra especie do mesmo genero
+IDX_GBS_CEPA = 8            # S. agalactiae sorotipo V -- cepa da declarada
+
+ORG_GBS = ("Streptococcus agalactiae",)
+
+
+def test_especie_declarada_sai_do_canal_mesmo_sem_ser_o_alvo_pedido():
+    """O caso que o painel de GBS expos pelo avesso: `CHEMBL612313` e o alvo de
+    organismo `Streptococcus` -- o GENERO que CONTEM a especie declarada. Um
+    ensaio de celula inteira rotulado so com o genero pode ter sido feito na
+    propria agalactiae, e punir o composto por ele e punir o efeito pretendido.
+
+    A guarda antiga comparava NOME DE ALVO exato, e "Streptococcus" nao e
+    igual a "Streptococcus agalactiae", entao passava: no painel real, a
+    penicilina G levou p_negativo 0,764 desse alvo."""
+    m = mascara(ROTULOS, [IDX_GBS], organismos_declarados=ORG_GBS)
+    assert not m[IDX_GENERO]
+
+
+def test_cepa_da_especie_declarada_tambem_sai():
+    """`Streptococcus agalactiae serotype V (strain ...)` e a MESMA especie,
+    com cepa. Contencao nos dois sentidos."""
+    m = mascara(ROTULOS, [IDX_GBS], organismos_declarados=ORG_GBS)
+    assert not m[IDX_GBS_CEPA]
+
+
+def test_outra_especie_do_mesmo_genero_ENTRA():
+    """`do mesmo genero ou nao`: S. pneumoniae e outra especie, logo e
+    antialvo. Nao e o genero que decide, e a especie."""
+    m = mascara(ROTULOS, [IDX_GBS], organismos_declarados=ORG_GBS)
+    assert m[IDX_OUTRA_ESPECIE]
+
+
+def test_sem_organismos_declarados_a_guarda_de_especie_nao_age():
+    """Compatibilidade: sem a lista, so a guarda antiga (nome de alvo) vale.
+    Assim uma execucao sem alvos declarados nao muda de comportamento."""
+    m = mascara(ROTULOS, [IDX_GBS])
+    assert m[IDX_GENERO] and m[IDX_OUTRA_ESPECIE]
+
+
+def test_a_parte_humana_esta_desligada_por_padrao():
+    """Ela contradiz medicao: AUC 0,694 com o lado humano contra 0,750 sem
+    canal nenhum, e o lado humano invertido da 0,389 -- atividade humana nao
+    pedida esta associada a TRATAR. Ligar por padrao sem medir a regra nova
+    seria trocar um numero medido por um suposto."""
+    assert not mascara(ROTULOS, [])[IDX_HUMANO]
+
+
+def test_a_parte_humana_ligada_poe_o_humano_nao_pedido_no_canal():
+    m = mascara(ROTULOS, [IDX_NET_HUMANO], com_humano=True)
+    assert m[IDX_HUMANO]            # SERT: humano e nao pedido
+    assert not m[IDX_NET_HUMANO]    # NET: humano e PEDIDO
+
+
+def test_a_parte_humana_respeita_o_minimo_de_treino():
+    """Nenhuma parte escapa do piso de treino: esparso e ausencia de
+    evidencia."""
+    m = mascara(ROTULOS, [], com_humano=True, minimo_treino=5000)
+    assert not m[IDX_HUMANO]
+
+
+def test_desligar_a_parte_nao_humana_deixa_o_canal_so_com_humano():
+    m = mascara(ROTULOS, [], com_nao_humano=False, com_humano=True)
+    assert m[IDX_HUMANO]
+    assert not m[IDX_NAO_HUMANO_FORTE]
+
+
+def test_desligar_as_duas_partes_deixa_o_canal_vazio():
+    """Mascara vazia e o que faz `agregar` devolver None -- indeterminado, e
+    nunca zero."""
+    m = mascara(ROTULOS, [], com_nao_humano=False, com_humano=False)
+    assert not m.any()
+    assert agregar(np.full(len(ROTULOS), 0.9), m) is None

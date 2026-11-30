@@ -89,7 +89,8 @@ VERSOES_DA_REPETICAO = ("rdkit", "torch", "pp4ckd_md5", "rotulos_md5",
 # dispositivo AVISA, como na etapa 2, onde repetir uma execucao de GPU avisa em
 # vez de prometer igualdade bit a bit.
 PARAMETROS_DA_REPETICAO = ("canal_negativo", "minimo_treino", "lote",
-                           "limite", "portao", "corte_faixa")
+                           "limite", "portao", "corte_faixa",
+                           "antialvo_nao_humano", "antialvo_humano")
 # MD5 que o manifesto TEM de trazer para a repeticao poder conferir a entrada.
 ENTRADAS_HASHEADAS = ("evidencias_md5",)
 # As condicionais sao lidas dos PARAMETROS do manifesto anterior (e o que
@@ -160,6 +161,20 @@ def analisar(argv=None):
                          "lados de `p x (1 - p_negativo)` tem de vir do mesmo "
                          "modelo, senao a ordem depende de quais arquivos "
                          "estavam em disco")
+    ap.add_argument("--com-antialvo-humano", action="store_true",
+                    help="poe no canal negativo tambem o alvo HUMANO que nao "
+                         "e afirmativo (nao foi pedido nem veio do "
+                         "enriquecimento). DESLIGADO por padrao porque "
+                         "contradiz medicao: no controle de 12 a AUC cai de "
+                         "0,8056 para 0,7778 com ele, e so com ele da 0,6944 "
+                         "-- pior que nao ter canal. Atividade humana nao "
+                         "pedida esta associada a TRATAR (amitriptilina, "
+                         "0,910)")
+    ap.add_argument("--sem-antialvo-nao-humano", action="store_true",
+                    help="tira do canal negativo o lado NAO humano, deixando "
+                         "so o que --com-antialvo-humano puser. Serve para "
+                         "medir uma parte sem a outra; com as duas desligadas "
+                         "o canal fica vazio e p_negativo sai indeterminado")
     ap.add_argument("--corte-faixa", type=float, default=CORTE_FAIXA,
                     metavar="P",
                     help=f"piso de probabilidade para uma previsao QUALIFICAR "
@@ -374,6 +389,8 @@ def _parametros(args, canal_negativo, dispositivo) -> dict:
          "limite": args.limite,
          "portao": bool(args.portao),
          "corte_faixa": args.corte_faixa,
+         "antialvo_nao_humano": not args.sem_antialvo_nao_humano,
+         "antialvo_humano": args.com_antialvo_humano,
          "zona_dominio": bool(args.referencias_de_alvo)}
     if args.referencias_de_alvo:
         # Os limites entram no manifesto porque MUDAM a ordem da saida.
@@ -543,15 +560,30 @@ def _indices_afirmativos(ids: set[str], nomes: set[str], rotulos) -> list[int]:
 
 
 def _canal_por_composto(modelo, compostos, smiles_por_composto,
-                        afirmativos: list[int], minimo_treino: int, lote: int):
+                        afirmativos: list[int], minimo_treino: int, lote: int,
+                        *, com_nao_humano: bool = True,
+                        com_humano: bool = False):
     """{inchikey: (p_negativo ou None, nome do alvo)}.
 
     So o agregado por composto e guardado: a matriz inteira seriam
     108.935 x 7.676 (~3,3 GB em float32), e ela nao e necessaria."""
     from mods.modelo import fingerprint_de
 
+    # Os organismos DECLARADOS saem dos proprios rotulos dos alvos
+    # afirmativos: e a fonte que o canal ja usa para ler organismo, e nao
+    # exige abrir outro arquivo. Alvo fora do modelo nao precisa de protecao
+    # -- ele nao tem coluna no forward, logo nao pode estar no canal.
+    #
+    # A lista inclui os organismos dos alvos vindos do ENRIQUECIMENTO, e isso
+    # nao muda nada: o enriquecimento e alvo-doenca humana, e o lado humano do
+    # canal e decidido antes da guarda de especie.
+    organismos = sorted({(modelo.rotulos[i].get("organismo") or "").strip()
+                         for i in afirmativos})
     mascara = negativo.mascara(modelo.rotulos, afirmativos,
-                               minimo_treino=minimo_treino)
+                               minimo_treino=minimo_treino,
+                               organismos_declarados=organismos,
+                               com_nao_humano=com_nao_humano,
+                               com_humano=com_humano)
     resultado: dict[str, tuple[float | None, str]] = {}
     sem_fingerprint = 0
     pendentes: list[tuple[str, object]] = []
@@ -860,7 +892,9 @@ def main(argv=None) -> int:
                 modelo, compostos,
                 {k: smiles for k, (_, smiles) in ligantes_de_entrada.items()},
                 _indices_afirmativos(ids, nomes, modelo.rotulos),
-                args.minimo_treino, args.lote)
+                args.minimo_treino, args.lote,
+                com_nao_humano=not args.sem_antialvo_nao_humano,
+                com_humano=args.com_antialvo_humano)
     except (OSError, ValueError, RuntimeError) as e:
         print(f"[ERRO] {e}", file=sys.stderr)
         return SAIDA_ERRO

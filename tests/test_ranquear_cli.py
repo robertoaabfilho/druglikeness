@@ -1375,3 +1375,37 @@ def test_smiles_ilegivel_nao_inventa_chave(tmp_path):
     assert len(lido) == 1
     assert "" not in lido
     assert next(iter(lido.values()))[0] == "Bom"
+
+
+# ===========================================================================
+# As duas partes do canal negativo chegam ao manifesto
+# ===========================================================================
+def test_o_manifesto_registra_qual_canal_negativo_rodou(tmp_path):
+    """Duas execucoes com canais diferentes produzem ordens diferentes, e o
+    manifesto e o que torna a tabela citavel. Sem o registro, duas saidas com
+    regras distintas ficariam indistinguiveis."""
+    import json
+    evid = _evidencias(tmp_path, [_ev("a", "A" * 27)])
+    destino = _saida(tmp_path)
+    main(["--evidencias", evid, "--saida", str(destino),
+          "--sem-canal-negativo"])
+    p = json.loads((destino / NOME_MANIFESTO).read_text(encoding="utf-8"))
+    assert p["parametros"]["antialvo_nao_humano"] is True
+    assert p["parametros"]["antialvo_humano"] is False
+
+    destino2 = tmp_path / "com_humano"
+    main(["--evidencias", evid, "--saida", str(destino2),
+          "--sem-canal-negativo", "--com-antialvo-humano",
+          "--sem-antialvo-nao-humano"])
+    p2 = json.loads((destino2 / NOME_MANIFESTO).read_text(encoding="utf-8"))
+    assert p2["parametros"]["antialvo_humano"] is True
+    assert p2["parametros"]["antialvo_nao_humano"] is False
+
+
+def test_as_duas_partes_do_canal_entram_na_conferencia_da_repeticao():
+    """Repetir uma execucao com o outro canal daria outra ordem: se o
+    parametro nao entrar na comparacao, a repeticao aceitaria a troca e
+    chamaria de reproducao."""
+    from mods.ranquear import PARAMETROS_DA_REPETICAO
+    assert "antialvo_humano" in PARAMETROS_DA_REPETICAO
+    assert "antialvo_nao_humano" in PARAMETROS_DA_REPETICAO
