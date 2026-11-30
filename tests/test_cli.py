@@ -657,3 +657,36 @@ def test_sem_sensibilidade_nada_e_impresso(capsys):
     imprimir_sensibilidade({}, 0.1)
     imprimir_sensibilidade(None, 0.1)
     assert capsys.readouterr().err == ""
+
+
+# ===========================================================================
+# Doenca como entrada: lista de alvos vazia COM sintoma e estado valido
+# ===========================================================================
+def test_lista_de_alvos_vazia_com_sintoma_nao_interrompe(tmp_path, capsys):
+    """O defeito que a execucao do painel de GBS pegou, e e a pergunta que o
+    usuario fez desde o inicio: dar a DOENCA e deixar o pipeline derivar os
+    alvos pelo enriquecimento.
+
+    `alvos.txt` sem nenhum alvo declarado saia `[erro] arquivo vazio` e
+    `nenhum registro utilizavel; execucao interrompida`, codigo 1. Mas um
+    `--alvos` vazio COM `--sintomas` declarado nao e entrada incompleta: e o
+    caminho de enriquecimento, que existe exatamente para isso -- e o
+    enriquecimento acontece DEPOIS desta conferencia.
+
+    Sem sintoma a recusa continua: ai nao ha de onde alvo nenhum viria, e
+    rodar produziria uma tabela vazia que pareceria 'nenhuma evidencia'.
+    """
+    from mods.coletar_evidencias import alvos_podem_vir_do_enriquecimento
+
+    assert alvos_podem_vir_do_enriquecimento(
+        alvos=[], sintomas=["Guillain-Barre syndrome"],
+        efos={"Guillain-Barre syndrome": "MONDO_0016218"})
+    # Sem sintoma nenhum: nada supre os alvos.
+    assert not alvos_podem_vir_do_enriquecimento(alvos=[], sintomas=[], efos={})
+    # Sintoma SEM EFO fixado nao enriquece (a CLI pede a escolha), logo nao
+    # supre: prosseguir aqui daria a mesma tabela vazia, por outro caminho.
+    assert not alvos_podem_vir_do_enriquecimento(
+        alvos=[], sintomas=["dor"], efos={})
+    # Com alvo declarado a pergunta nem se faz.
+    assert not alvos_podem_vir_do_enriquecimento(
+        alvos=[{"alvo_chembl_id": "CHEMBL233"}], sintomas=[], efos={})

@@ -241,11 +241,28 @@ def _identidade(alvo: dict):
        o unico onde o rotulo ainda e identidade, e e por isso que ele e o
        ultimo: `pref_name` nao e unico no ChEMBL, logo dois rotulos do mesmo
        gene se dobrariam aqui e a evidencia medida sairia partida entre eles.
+
+    O acesso DECLARADO (`uniprot_declarado`) entra antes do nivel 3, e so
+    quando o alvo ainda nao tem ID: ele identifica o MARCADOR que a leitura
+    offline deixa para cada acesso, a espera da expansao. Sem isso, dois
+    marcadores de acessos diferentes caem os dois em `("nome", "", "")` e a
+    deduplicacao os colapsa num so -- ANTES de a expansao rodar.
+
+    MEDIDO na execucao de C. jejuni: declarando Q9LAK3 (CstII) e Q9RGF1
+    (CstI), a etapa 1 avisou `alvo repetido na entrada ( ())` e o Q9RGF1
+    desapareceu em silencio. O pesquisador pediu dois alvos, um sumiu, e a
+    unica pista era um aviso com o nome vazio entre parenteses.
+
+    Ele NAO entra antes do ID nem do `uniprot` anotado: depois da expansao o
+    alvo tem ID proprio, e os varios alvos de um mesmo acesso tem de continuar
+    distintos -- e para isso que o acesso declarado nao e a identidade deles.
     """
     if alvo.get("uniprot"):
         return ("uniprot", alvo["uniprot"])
     if alvo["alvo_chembl_id"]:
         return ("id", alvo["alvo_chembl_id"])
+    if alvo.get("uniprot_declarado"):
+        return ("uniprot_declarado", alvo["uniprot_declarado"])
     return ("nome", alvo["alvo"].casefold(), alvo["organismo"].casefold())
 
 

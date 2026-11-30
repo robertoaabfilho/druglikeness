@@ -112,6 +112,26 @@ def _abrir_cache(args, saida: Path, anterior: dict | None):
     return cache, versoes, str(Path(raiz).resolve()), cache.diretorio.name
 
 
+def alvos_podem_vir_do_enriquecimento(*, alvos, sintomas, efos) -> bool:
+    """A lista de alvos esta vazia, e o enriquecimento pode supri-la?
+
+    `--alvos` vazio COM sintoma de EFO fixado nao e entrada incompleta: e o
+    caminho de ENRIQUECIMENTO, que existe exatamente para isso -- dar a DOENCA
+    e deixar o Open Targets e o Reactome derivarem os alvos. A conferencia de
+    "nenhum registro utilizavel" acontece ANTES do enriquecimento, entao sem
+    esta pergunta ela recusava a execucao com codigo 1 e a pergunta nao podia
+    ser feita.
+
+    Sem sintoma, ou com sintoma SEM EFO fixado, a recusa continua: nos dois
+    casos nada supre os alvos, e rodar produziria uma tabela vazia que
+    pareceria "nenhuma evidencia" em vez de "nao perguntei". Sintoma sem EFO
+    nao e enriquecido de proposito -- a CLI pede a escolha.
+    """
+    if alvos:
+        return False
+    return bool(sintomas) and any(s in efos for s in sintomas)
+
+
 def imprimir_sensibilidade(sensibilidade, corte_em_uso) -> None:
     """A tabela "quantos alvos cada corte daria", no stderr.
 
@@ -237,7 +257,26 @@ def main(argv: list[str] | None = None) -> int:
     _relatar("ligantes", p_lig)
     _relatar("alvos", p_alvo)
 
-    vazias = [n for n, itens in (("ligantes", ligantes), ("alvos", alvos)) if not itens]
+    # Os EFOs sao lidos ANTES da conferencia de vazio porque ela depende
+    # deles: `--alvos` vazio com sintoma de EFO fixado e o caminho de
+    # enriquecimento, nao entrada incompleta.
+    efos: dict[str, str] = {}
+    for par in args.efo:
+        sintoma, _, efo = par.partition("=")
+        if not sintoma.strip() or not efo.strip():
+            print(f"[erro] --efo espera 'SINTOMA=EFO_ID', recebido {par!r}",
+                  file=sys.stderr)
+            return SAIDA_ERRO
+        efos[sintoma.strip()] = efo.strip()
+
+    do_enriquecimento = alvos_podem_vir_do_enriquecimento(
+        alvos=alvos, sintomas=sintomas, efos=efos)
+    if do_enriquecimento:
+        print("[info] --alvos: nenhum alvo declarado; os alvos desta execucao "
+              "vem do ENRIQUECIMENTO do(s) sintoma(s) com EFO fixado",
+              file=sys.stderr)
+    vazias = [n for n, itens in (("ligantes", ligantes), ("alvos", alvos))
+              if not itens and not (n == "alvos" and do_enriquecimento)]
     for n in vazias:
         print(f"[erro] {n}: nenhum registro utilizavel; execucao interrompida",
               file=sys.stderr)
@@ -247,13 +286,6 @@ def main(argv: list[str] | None = None) -> int:
         print("[aviso] sintomas: nenhum sintoma na entrada; NENHUM enriquecimento "
               "sera feito (so os alvos informados serao usados)", file=sys.stderr)
 
-    efos: dict[str, str] = {}
-    for par in args.efo:
-        sintoma, _, efo = par.partition("=")
-        if not sintoma.strip() or not efo.strip():
-            print(f"[erro] --efo espera 'SINTOMA=EFO_ID', recebido {par!r}", file=sys.stderr)
-            return SAIDA_ERRO
-        efos[sintoma.strip()] = efo.strip()
     if args.alvos_enriquecidos and not args.rotulos:
         print("[erro] --alvos-enriquecidos precisa de --rotulos (o espaco de alvos "
               "do modelo decide o que a expansao pode acrescentar)", file=sys.stderr)

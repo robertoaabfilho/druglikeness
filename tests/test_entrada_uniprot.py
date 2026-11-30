@@ -233,3 +233,50 @@ def test_sem_expansor_a_lista_passa_intacta():
     alvos = [{"alvo_chembl_id": "", "alvo": "", "organismo": "",
               "uniprot_declarado": "Q15858", "origem_alvo": "usuario"}]
     assert expandir_alvos_declarados(alvos, None, []) == alvos
+
+
+# ===========================================================================
+# Dois defeitos achados pela EXECUCAO real, nao pela suite
+# ===========================================================================
+def test_dois_acessos_diferentes_nao_colapsam_antes_de_expandir():
+    """Defeito que a execucao de C. jejuni pegou.
+
+    A leitura offline deixa um MARCADOR por acesso, com `alvo_chembl_id`,
+    `alvo` e `organismo` vazios. `_identidade` cai no nivel 3 -- nome +
+    organismo -- e dois marcadores de acessos DIFERENTES dao a mesma chave
+    `("nome", "", "")`. A deduplicacao os colapsava num so, ANTES de a
+    expansao rodar.
+
+    Medido: declarando Q9LAK3 (CstII) e Q9RGF1 (CstI), a etapa 1 avisou
+    `alvo repetido na entrada ( ())` e o Q9RGF1 DESAPARECEU em silencio -- o
+    pesquisador pediu dois alvos, um sumiu, e a unica pista era um aviso com
+    o nome vazio entre parenteses.
+    """
+    from mods.evidencias.entrada import _identidade
+
+    a = {"alvo_chembl_id": "", "alvo": "", "organismo": "",
+         "uniprot_declarado": "Q9LAK3"}
+    b = {"alvo_chembl_id": "", "alvo": "", "organismo": "",
+         "uniprot_declarado": "Q9RGF1"}
+    assert _identidade(a) != _identidade(b)
+
+
+def test_os_dois_marcadores_sobrevivem_a_leitura(tmp_path):
+    """O mesmo defeito, pela porta da frente."""
+    caminho = _lista(tmp_path, "Q9LAK3\nQ9RGF1\n")
+    alvos, _ = ler_alvos(caminho)
+    assert [a["uniprot_declarado"] for a in alvos] == ["Q9LAK3", "Q9RGF1"]
+
+
+def test_cada_acesso_sem_alvo_no_chembl_e_relatado_em_separado(tmp_path):
+    """E a consequencia que importa: DOIS acessos sem cobertura produzem DOIS
+    erros nomeados. Um erro so faria o pesquisador acreditar que o outro
+    acesso foi aceito."""
+    caminho = _lista(tmp_path, "Q9LAK3\nQ9RGF1\n")
+    alvos, problemas = ler_alvos(
+        caminho, expandir_uniprot=_expansor({"Q9LAK3": [], "Q9RGF1": []}))
+    assert alvos == []
+    nomeados = [p.mensagem for p in problemas if p.gravidade == "erro"]
+    assert len(nomeados) == 2
+    assert any("Q9LAK3" in m for m in nomeados)
+    assert any("Q9RGF1" in m for m in nomeados)
