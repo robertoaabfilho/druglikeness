@@ -32,6 +32,12 @@ COLUNAS_RANKING = [
 # afirmacoes que nao se sustentaram --, e supor pelo acervo e o que a coluna
 # substitui por perguntar por composto.
 #
+# ATENCAO: a FONTE esta rejeitada (medido em 2026-11-29). A flag
+# `natural_product` do ChEMBL marca 79% dos farmacos sinteticos (23 de 29) como
+# produto natural -- diazepam, fenitoina, sildenafila, imatinibe. A coluna sai
+# VAZIA enquanto nao houver fonte que separe natural de sintetico; o esquema
+# fica porque o esqueleto (tokens, cache, conferencia) nao depende da fonte.
+#
 # Os tokens nao fingem: `natural` e `nao_natural` sao afirmacoes do ChEMBL,
 # `indeterminado_no_chembl` e molecula presente com flag nao decidida, e
 # `fora_do_chembl` e InChIKey que o ChEMBL nao tem -- ausencia de RESPOSTA, nao

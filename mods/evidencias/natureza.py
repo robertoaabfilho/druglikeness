@@ -12,6 +12,31 @@ o acervo inteiro natural -- o enquadramento de "produto natural age em uM" era
 espinha de afirmacoes que nao se sustentaram. A coluna responde a pergunta por
 COMPOSTO, em vez de supor pelo acervo.
 
+A FONTE ESTA REJEITADA (medido em 2026-11-29)
+---------------------------------------------
+NAO use este modulo com a flag `natural_product` do ChEMBL. Medido em 29
+farmacos de esqueleto inequivocamente sintetico (nem produto natural nem
+derivado), 23 -- 79% -- voltam com `natural_product = 1`: ibuprofeno,
+naproxeno, diclofenaco, omeprazol, sertralina, diazepam, clorpromazina,
+losartana, anlodipino, sildenafila, fenitoina, carbamazepina, cetamina,
+propofol, sulfametoxazol, imatinibe, lamotrigina, aripiprazol, ranitidina,
+furosemida, hidroclorotiazida, clopidogrel e olanzapina. So 6 vieram com 0
+(gefitinibe, atorvastatina, fluoxetina, haloperidol, celecoxibe,
+ciprofloxacino).
+
+A flag nao separa natural de sintetico, e a consequencia e que o 87% de
+`natural` medido na base de validacao NAO e sinal: uma flag que marca 79% dos
+sinteticos produziria ~87% em qualquer acervo.
+
+O erro de metodo foi escolher a fonte citando UM caso favoravel (o gefitinibe
+vem 0) e so medir depois. O mesmo defeito que levou a rejeitar o LOTUS existe
+aqui, maior -- e a rejeicao do LOTUS continua valendo pelo gefitinibe/
+Streptomyces, que e artefato daquela base, nao por este numero.
+
+O esqueleto do modulo (cache proprio, tokens que nao fingem, conferencia do
+InChIKey devolvido, gravacao retomavel) nao depende da fonte e serve a
+qualquer outra. Falta a fonte.
+
 Por que a flag CURADA do ChEMBL, e nao ocorrencia em taxon
 ----------------------------------------------------------
 LOTUS/Wikidata da a ocorrencia em organismo (P703), que parece a fonte natural

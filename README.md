@@ -639,9 +639,25 @@ acervo inteiro natural — o enquadramento de "produto natural age em µM" era
 espinha de afirmações que não se sustentaram. A coluna pergunta por composto em
 vez de supor pelo acervo.
 
-A fonte é a flag **curada** do ChEMBL (`natural_product`), por join de InChIKey.
-A fonte que parecia óbvia era a ocorrência em organismo do LOTUS/Wikidata
-(`found in taxon`), e ela foi medida e descartada em 2026-11-29:
+> **A fonte está rejeitada, e a coluna sai vazia** (medido em 2026-11-29). A
+> flag `natural_product` do ChEMBL marca **23 de 29** fármacos de esqueleto
+> inequivocamente sintético (**79%**) como produto natural — ibuprofeno,
+> diazepam, fenitoína, sildenafila, hidroclorotiazida, imatinibe, olanzapina.
+> Só 6 vieram com 0 (gefitinibe, atorvastatina, fluoxetina, haloperidol,
+> celecoxibe, ciprofloxacino). A flag não separa natural de sintético.
+>
+> Consequência: os **87% de `natural`** medidos na base de validação (212 de
+> 244) **não são sinal** — uma flag que marca 79% dos sintéticos produziria
+> ~87% em qualquer acervo. O erro de método foi escolher a fonte citando **um**
+> caso favorável (o gefitinibe vem 0) e só medir depois.
+>
+> O esqueleto da coluna — cache próprio, tokens que não fingem, conferência do
+> InChIKey devolvido, coleta retomável — não depende da fonte e serve a outra.
+> O que falta é a fonte.
+
+A fonte **era** a flag do ChEMBL (`natural_product`), por join de InChIKey.
+A outra candidata era a ocorrência em organismo do LOTUS/Wikidata
+(`found in taxon`), medida e descartada em 2026-11-29:
 
 | composto | taxons no LOTUS | o que é |
 |---|---|---|
@@ -652,8 +668,9 @@ A fonte que parecia óbvia era a ocorrência em organismo do LOTUS/Wikidata
 
 Rotular por "tem táxon" marcaria sintético como natural, e cortar no número de
 táxons exigiria uma constante que o dado não calibra — 1 e 2 estão errados, 72 e
-90 certos, e nada diz que 3 é a fronteira. A flag do ChEMBL diz 0 para o
-gefitinibe.
+90 certos, e nada diz que 3 é a fronteira. Essa recusa continua valendo: o
+*Streptomyces* do gefitinibe é artefato do LOTUS. O que não valeu foi a
+conclusão de que a alternativa servia, tirada do mesmo caso único.
 
 O preço é a cobertura: acervo vindo de COCONUT/LOTUS cai em grande parte fora do
 ChEMBL. Esse caso tem **token próprio** e não é confundido com sintético:
