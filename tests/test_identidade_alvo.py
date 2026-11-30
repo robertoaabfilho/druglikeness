@@ -317,3 +317,23 @@ def test_reidentificar_sem_resolvedor_devolve_o_que_recebeu():
     problemas = []
     assert reidentificar_alvos(alvos, None, problemas) == alvos
     assert problemas == []
+
+
+def test_o_aviso_de_chave_incompativel_nomeia_a_causa_que_se_reproduz():
+    """O aviso existe porque o descasamento de chave nao levanta excecao: ele
+    apaga a zona de dominio em silencio, e `indeterminado` e um estado
+    legitimo, logo nada mais reclama.
+
+    A causa que QUALQUER pessoa reproduz hoje e rodar a etapa 1 com
+    `--sem-rede`: o UniProt exige rede, a coluna sai vazia, a chave cai para o
+    ID do ChEMBL e `referencias_alvo.tsv` esta indexado por UniProt. Um aviso
+    que nao nomeia essa causa manda o pesquisador procurar outra coisa.
+    """
+    import inspect
+
+    from mods import ranquear
+    fonte = inspect.getsource(ranquear.main)
+    i = fonte.index("nao casou NENHUM alvo")
+    aviso = fonte[i:i + 1200]
+    assert "--sem-rede" in aviso
+    assert "alvo_uniprot" in aviso

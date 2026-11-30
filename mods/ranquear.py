@@ -813,9 +813,12 @@ def main(argv=None) -> int:
                     f"{sorted(por_alvo)[:3]}... e as linhas previstas de "
                     f"evidencias.tsv por {sorted(chaves_das_linhas)[:3]}.... "
                     "Toda zona sai 'indeterminado' e o ranking fica igual ao "
-                    "de uma execucao sem --referencias-de-alvo. Provavel "
-                    "causa: evidencias.tsv gerado antes da coluna "
-                    "alvo_uniprot existir; regere a etapa 1.",
+                    "de uma execucao sem --referencias-de-alvo. A coluna "
+                    "alvo_uniprot das linhas previstas esta vazia; as duas "
+                    "causas sao a etapa 1 rodada com --sem-rede (o UniProt "
+                    "exige rede) e alvo declarado por nome sem ID. Regere a "
+                    "etapa 1 com rede, ou indexe as referencias pelo ID do "
+                    "ChEMBL.",
                     file=sys.stderr)
         if modelo is not None:
             ids, nomes = _alvos_afirmativos(args)

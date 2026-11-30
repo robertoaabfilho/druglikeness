@@ -13,9 +13,11 @@ Tres regras
 sem ele o resultado na outra maquina nao e citavel, porque nao se sabe de que
 instantaneo ele veio.
 
-**O que NAO cabe e DITO, nao omitido em silencio.** A base de ligantes tem
-75 MB e a evidencia medida do ChEMBL outros 60; por padrao eles ficam fora, e
-o manifesto do pacote registra o que ficou fora, o tamanho e o comando que o
+**O que NAO cabe e DITO, nao omitido em silencio.** O padrao leva TUDO -- o
+acervo do openFDA, a base de ligantes, a evidencia medida --, porque o pacote
+existe para REPRODUZIR o resultado do outro lado, e nao so para rodar o
+pipeline. Com `--enxuto`, esses tres ficam fora por pedido explicito, e o
+manifesto do pacote registra o que ficou fora, o tamanho e o comando que o
 traz. Um pacote que omite calado faz o pesquisador descobrir a falta do outro
 lado.
 
@@ -27,7 +29,7 @@ maquina e pior que consultar de novo.
 Uso
 ---
     python mods/empacotar.py --saida ../druglikeness-pacote.zip
-    python mods/empacotar.py --saida ... --com-dados   # inclui os 135 MB
+    python mods/empacotar.py --saida ... --enxuto   # so o codigo, sem os dados
 """
 import argparse
 import json
