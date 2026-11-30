@@ -113,6 +113,31 @@ def _abrir_cache(args, saida: Path, anterior: dict | None):
     return cache, versoes, str(Path(raiz).resolve()), cache.diretorio.name
 
 
+def ajustar_alvos_vazios(problemas, *, do_enriquecimento: bool) -> list:
+    """Rebaixa `arquivo vazio` de ERRO para AVISO quando o enriquecimento supre
+    os alvos.
+
+    Erro conta como linha de entrada descartada, e linha descartada torna a
+    execucao PARCIAL (codigo 3). Sem este rebaixamento, toda execucao com
+    doenca como entrada saia parcial para sempre -- e nao perdeu nada: a lista
+    de alvos veio do enriquecimento, que e o caminho pedido. Parcial existe
+    para dizer "esta saida perdeu dados", e gasta-lo num estado normal esvazia
+    o sinal.
+
+    So ESSE problema e rebaixado. Qualquer outro erro de alvo -- organismo
+    faltando, acesso UniProt sem alvo no ChEMBL -- continua erro mesmo aqui:
+    ali o usuario declarou algo que nao pode ser usado, e isso E perda.
+    """
+    if not do_enriquecimento:
+        return list(problemas)
+    from dataclasses import replace
+    return [replace(p, gravidade="aviso",
+                    mensagem=p.mensagem + "; os alvos vem do enriquecimento "
+                                          "do(s) sintoma(s), nao ha perda")
+            if p.campo == "arquivo" and p.mensagem == "arquivo vazio" else p
+            for p in problemas]
+
+
 def alvos_da_coleta(*, declarados: list[dict],
                     enriquecidos: list[dict]) -> tuple[list[dict], bool]:
     """(alvos sobre os quais colher evidencia, a lista foi DERIVADA?).
@@ -294,11 +319,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[erro] nao foi possivel ler a entrada: {e}", file=sys.stderr)
         return SAIDA_ERRO
     _relatar("ligantes", p_lig)
-    _relatar("alvos", p_alvo)
 
-    # Os EFOs sao lidos ANTES da conferencia de vazio porque ela depende
-    # deles: `--alvos` vazio com sintoma de EFO fixado e o caminho de
-    # enriquecimento, nao entrada incompleta.
+    # Os EFOs sao lidos ANTES da conferencia de vazio E antes de relatar os
+    # problemas de alvo, porque as duas coisas dependem deles: `--alvos` vazio
+    # com sintoma de EFO fixado e o caminho de enriquecimento, nao entrada
+    # incompleta, e relatar `[erro] arquivo vazio` nesse caso seria anunciar
+    # uma perda que nao houve.
     efos: dict[str, str] = {}
     for par in args.efo:
         sintoma, _, efo = par.partition("=")
@@ -310,6 +336,8 @@ def main(argv: list[str] | None = None) -> int:
 
     do_enriquecimento = alvos_podem_vir_do_enriquecimento(
         alvos=alvos, sintomas=sintomas, efos=efos)
+    p_alvo = ajustar_alvos_vazios(p_alvo, do_enriquecimento=do_enriquecimento)
+    _relatar("alvos", p_alvo)
     if do_enriquecimento:
         print("[info] --alvos: nenhum alvo declarado; os alvos desta execucao "
               "vem do ENRIQUECIMENTO do(s) sintoma(s) com EFO fixado",

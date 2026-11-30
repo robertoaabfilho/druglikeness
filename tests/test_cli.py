@@ -754,3 +754,44 @@ def test_alvo_derivado_sem_id_do_chembl_nao_entra_na_coleta():
     usados, derivou = alvos_da_coleta(declarados=[], enriquecidos=enriquecidos)
     assert [a["alvo_chembl_id"] for a in usados] == ["CHEMBL1"]
     assert derivou is True
+
+
+def test_arquivo_de_alvos_vazio_com_sintoma_nao_torna_a_execucao_parcial():
+    """Defeito que a execucao do painel de GBS pegou DEPOIS do conserto que a
+    tornou possivel.
+
+    O caminho de doenca passou a rodar, mas `alvos.txt` vazio continuava
+    gerando `[erro] arquivo vazio`, e erro conta como linha de entrada
+    descartada -- logo toda execucao com doenca como entrada saia CODIGO 3,
+    parcial, para sempre. Nao perdeu nada: a lista de alvos veio do
+    enriquecimento, que e o caminho pedido.
+
+    Isso esvazia o sinal de parcial, que existe para dizer "esta saida perdeu
+    dados". Com o enriquecimento suprindo os alvos, o arquivo vazio e AVISO.
+    """
+    from mods.coletar_evidencias import ajustar_alvos_vazios
+    from mods.evidencias.entrada import Problema
+
+    problemas = [Problema(1, "arquivo", "arquivo vazio", "erro"),
+                 Problema(4, "organismo", "x: organismo obrigatorio", "erro")]
+    ajustados = ajustar_alvos_vazios(problemas, do_enriquecimento=True)
+    assert [p.gravidade for p in ajustados] == ["aviso", "erro"]
+    assert "enriquecimento" in ajustados[0].mensagem
+
+    # Sem enriquecimento o arquivo vazio continua erro: ali nada supre os
+    # alvos, e a execucao e recusada antes de chegar aqui.
+    intactos = ajustar_alvos_vazios(problemas, do_enriquecimento=False)
+    assert [p.gravidade for p in intactos] == ["erro", "erro"]
+    assert intactos[0].mensagem == "arquivo vazio"
+
+
+def test_so_o_problema_de_arquivo_vazio_e_rebaixado():
+    """Outro erro de alvo -- organismo faltando, acesso UniProt sem alvo no
+    ChEMBL -- continua erro mesmo no caminho de doenca: ali o usuario declarou
+    algo que nao pode ser usado, e isso E perda."""
+    from mods.coletar_evidencias import ajustar_alvos_vazios
+    from mods.evidencias.entrada import Problema
+
+    problemas = [Problema(0, "uniprot", "Q9LAK3: nenhum alvo do ChEMBL", "erro")]
+    assert [p.gravidade for p in
+            ajustar_alvos_vazios(problemas, do_enriquecimento=True)] == ["erro"]
