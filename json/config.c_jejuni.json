@@ -1,0 +1,39 @@
+{
+  "_nota": "PAINEL 1: erradicar o antecedente. 126 antibioticos do Orange Book (ATC J01+J04) contra Campylobacter jejuni. Alvos: CstII (Q9LAK3) e CstI (Q9RGF1), que o ChEMBL nao cobre e o pipeline vai recusar, mais CHEMBL612492 (celula inteira, 634 ensaios). Sem sintoma: o enriquecimento e alvo-doenca humana e nao serve a este painel.",
+  "etapa1": {
+    "checkpoint": "modelo/ecfp4_fold_4.pt",
+    "rotulos": "modelo/target_labels.tsv",
+    "cache": "json/cache_rede",
+    "corte": 0,
+    "teto_via": 150,
+    "ligantes": "input/c_jejuni/ligantes.tsv",
+    "alvos": "input/c_jejuni/alvos.txt",
+    "sintomas": "input/c_jejuni/sintomas.txt",
+    "saida": "tsv/c_jejuni/etapa1/evidencias.tsv",
+    "alvos_enriquecidos": "tsv/c_jejuni/etapa1/alvos_enriquecidos.tsv",
+    "evidencias_chembl": "input/orangebook/evidencias_chembl.csv",
+    "efo": []
+  },
+  "portao": {
+    "cache": "json/cache_rede",
+    "gpu": false,
+    "acervo_bula": null,
+    "evidencias": "tsv/c_jejuni/etapa1/evidencias.tsv",
+    "ligantes": "input/c_jejuni/ligantes.tsv",
+    "alvos": "tsv/c_jejuni/etapa1/alvos_enriquecidos.tsv",
+    "saida": "tsv/c_jejuni/portao"
+  },
+  "ranking": {
+    "checkpoint": "modelo/ecfp4_fold_4.pt",
+    "rotulos": "modelo/target_labels.tsv",
+    "gpu": false,
+    "minimo_treino": 50,
+    "corte_faixa": 0,
+    "evidencias": "tsv/c_jejuni/etapa1/evidencias.tsv",
+    "ligantes": "input/c_jejuni/ligantes.tsv",
+    "alvos": "tsv/c_jejuni/etapa1/alvos_enriquecidos.tsv",
+    "portao": "tsv/c_jejuni/portao/portao.tsv",
+    "saida": "tsv/c_jejuni/ranking",
+    "manifesto_etapa1": "tsv/c_jejuni/etapa1/manifesto.json"
+  }
+}

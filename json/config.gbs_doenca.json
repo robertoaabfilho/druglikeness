@@ -1,0 +1,49 @@
+{
+  "_nota": "PAINEL 2: GBS como entrada de DOENCA, alvos derivados pelo enriquecimento -- nenhum alvo declarado, de proposito. sem_canal_negativo porque sao 126 antibioticos: com o canal ligado todos ficam com p_negativo perto de 1 e a ordem passa a medir amplitude de espectro. termos_alerta ligam o criterio de bula, que e o que reprova antibiotico cuja bula avisa causar neuropatia.",
+  "etapa1": {
+    "checkpoint": "modelo/ecfp4_fold_4.pt",
+    "rotulos": "modelo/target_labels.tsv",
+    "cache": "json/cache_rede",
+    "corte": 0,
+    "teto_via": 150,
+    "ligantes": "input/gbs_doenca/ligantes.tsv",
+    "alvos": "input/gbs_doenca/alvos.txt",
+    "sintomas": "input/gbs_doenca/sintomas.txt",
+    "saida": "tsv/gbs_doenca/etapa1/evidencias.tsv",
+    "alvos_enriquecidos": "tsv/gbs_doenca/etapa1/alvos_enriquecidos.tsv",
+    "evidencias_chembl": "input/orangebook/evidencias_chembl.csv",
+    "efo": [
+      "Guillain-Barre syndrome=MONDO_0016218"
+    ]
+  },
+  "portao": {
+    "cache": "json/cache_rede",
+    "gpu": false,
+    "acervo_bula": null,
+    "evidencias": "tsv/gbs_doenca/etapa1/evidencias.tsv",
+    "ligantes": "input/gbs_doenca/ligantes.tsv",
+    "alvos": "tsv/gbs_doenca/etapa1/alvos_enriquecidos.tsv",
+    "saida": "tsv/gbs_doenca/portao",
+    "termos_alerta": [
+      "peripheral neuropathy",
+      "polyneuropathy",
+      "demyelinating",
+      "paresthesia",
+      "Guillain-Barre"
+    ]
+  },
+  "ranking": {
+    "checkpoint": "modelo/ecfp4_fold_4.pt",
+    "rotulos": "modelo/target_labels.tsv",
+    "gpu": false,
+    "minimo_treino": 50,
+    "corte_faixa": 0,
+    "evidencias": "tsv/gbs_doenca/etapa1/evidencias.tsv",
+    "ligantes": "input/gbs_doenca/ligantes.tsv",
+    "alvos": "tsv/gbs_doenca/etapa1/alvos_enriquecidos.tsv",
+    "portao": "tsv/gbs_doenca/portao/portao.tsv",
+    "saida": "tsv/gbs_doenca/ranking",
+    "manifesto_etapa1": "tsv/gbs_doenca/etapa1/manifesto.json",
+    "sem_canal_negativo": true
+  }
+}
