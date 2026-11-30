@@ -347,7 +347,35 @@ def main(argv: list[str] | None = None) -> int:
     # e o que funcionava antes desta coluna existir.
     if cache is not None:
         from mods.evidencias import chembl as _chembl
-        from mods.evidencias.entrada import reidentificar_alvos
+        from mods.evidencias.entrada import (expandir_alvos_declarados,
+                                             reidentificar_alvos)
+
+        def _expandir_acesso_uniprot(acesso):
+            """Todos os alvos do ChEMBL que contem o acesso.
+
+            TODOS, e nao o melhor: a mesma proteina aparece como
+            `SINGLE PROTEIN` e dentro de `PROTEIN COMPLEX`/`PROTEIN FAMILY`, e
+            cada alvo tem o SEU conjunto de ensaios. `alvos_por_uniprot` ja
+            devolve `SINGLE PROTEIN` primeiro.
+            """
+            return [{"chembl_id": a.get("target_chembl_id"),
+                     "nome": a.get("pref_name"),
+                     "organismo": a.get("organism"),
+                     "tipo": a.get("target_type")}
+                    for a in _chembl.alvos_por_uniprot(
+                        acesso, "", obter_json=cache.obter_json)]
+
+        problemas_de_expansao: list = []
+        antes = len(alvos)
+        alvos = expandir_alvos_declarados(
+            alvos, _expandir_acesso_uniprot, problemas_de_expansao)
+        _relatar("alvos", problemas_de_expansao)
+        if len(alvos) != antes:
+            # Um acesso que vira 4 alvos muda o que a execucao mede, e o
+            # pesquisador tem de ver isso -- nao e detalhe de implementacao.
+            print(f"[info] --alvos: acesso(s) UniProt expandido(s), "
+                  f"{antes} linha(s) declarada(s) -> {len(alvos)} alvo(s) do "
+                  "ChEMBL", file=sys.stderr)
 
         def _uniprot_do_alvo(alvo):
             ident = (alvo.get("alvo_chembl_id") or "").strip()

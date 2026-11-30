@@ -196,8 +196,21 @@ def ler_ligantes(caminho, limite: int | None = None, *,
     return ligantes, problemas
 
 
-_CABECALHOS_DE_ALVO = {"alvo_chembl_id", "alvo", "organismo"}
+_CABECALHOS_DE_ALVO = {"alvo_chembl_id", "alvo", "organismo", "uniprot"}
 _RE_CHEMBL = re.compile(r"CHEMBL\d+", re.IGNORECASE)
+
+# Acesso UniProt, no padrao oficial deles. Serve para reconhecer um alvo
+# declarado por PROTEINA na lista de alvos, onde nao ha coluna para dizer o
+# que a celula e: a sintaxe do arquivo e "um termo por linha", e o termo pode
+# ser ID do ChEMBL, acesso UniProt ou `nome | organismo`.
+#
+# Ele existe porque o UniProt e o NIVEL 1 da identidade em todo o pipeline --
+# `_identidade`, `dominio.carregar_referencias` e `faixa` casam por ele -- e
+# ate agora ele so podia ser DERIVADO do ID do ChEMBL, nunca declarado. Quem
+# sabe qual proteina quer tinha de descobrir o ID do ChEMBL primeiro.
+RE_UNIPROT = re.compile(
+    r"(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})"
+    r"(?:-[0-9]+)?")
 
 # Procedencias que caracterizam um alvo VINDO do enriquecimento (as que
 # `escrever_alvos_enriquecidos` grava em `origem`); `usuario` e o padrao.
@@ -327,7 +340,55 @@ def reidentificar_alvos(alvos: list[dict], resolver, problemas: list[Problema]
     return _deduplicar_alvos(alvos, problemas)
 
 
-def _ler_lista_de_alvos(caminho, *, resolver_uniprot=None
+def _expandir_acesso(acesso: str, expandir, linha: int,
+                     problemas: list[Problema]) -> list[dict]:
+    """Um acesso UniProt vira UM alvo por alvo do ChEMBL que o contem.
+
+    A mesma proteina aparece no ChEMBL como `SINGLE PROTEIN` e dentro de
+    `PROTEIN COMPLEX`, `PROTEIN FAMILY` ou `SELECTIVITY GROUP`, e cada um tem
+    o SEU conjunto de ensaios -- ficar com um so jogaria fora a medida dos
+    outros. Nao ha risco de dobrar ensaio: IDs do ChEMBL diferentes tem
+    conjuntos diferentes, e a faixa agrega por `max`. O que a deduplicacao
+    impede e o MESMO alvo pedido duas vezes.
+
+    O acesso vai em `uniprot_declarado` e NAO em `uniprot`: a segunda e a
+    identidade ANOTADA, e preenche-la aqui daria a mesma chave de
+    `_identidade` a todos os alvos da expansao, colapsando-a de volta a um.
+
+    Sem `expandir` (leitura offline, que e o contrato da entrada) a linha fica
+    com a identidade declarada e o resto vazio, com AVISO: nao se perdeu nada,
+    nao se avaliou.
+    """
+    if expandir is None:
+        problemas.append(Problema(
+            linha, "uniprot", f"{acesso}: expandir acesso UniProt para alvo do "
+            "ChEMBL exige rede; o alvo fica declarado e sem nome, organismo ou "
+            "ID", "aviso"))
+        return [{"alvo_chembl_id": "", "alvo": "", "organismo": "",
+                 "uniprot_declarado": acesso, "origem_alvo": ORIGEM_PADRAO}]
+    try:
+        achados = expandir(acesso)
+    except Exception as e:                       # noqa: BLE001
+        # Falha de item: uma lista de alvos nao pode se perder inteira por uma
+        # requisicao.
+        problemas.append(Problema(
+            linha, "uniprot", f"{acesso}: {type(e).__name__}: {e}", "erro"))
+        return []
+    if not achados:
+        problemas.append(Problema(
+            linha, "uniprot", f"{acesso}: nenhum alvo do ChEMBL contem este "
+            "acesso. Sem alvo nao ha acervo medido nem coluna no modelo: a "
+            "proteina existe no UniProt e nao e alvo ali", "erro"))
+        return []
+    return [{"alvo_chembl_id": (a.get("chembl_id") or "").strip().upper(),
+             "alvo": (a.get("nome") or "").strip(),
+             "organismo": (a.get("organismo") or "").strip(),
+             "tipo_alvo": (a.get("tipo") or "").strip(),
+             "uniprot_declarado": acesso,
+             "origem_alvo": ORIGEM_PADRAO} for a in achados]
+
+
+def _ler_lista_de_alvos(caminho, *, resolver_uniprot=None, expandir_uniprot=None
                         ) -> tuple[list[dict], list[Problema]]:
     """'ID  # comentario' ou 'nome | organismo[, organismo]'; '#' comenta."""
     alvos: list[dict] = []
@@ -342,6 +403,12 @@ def _ler_lista_de_alvos(caminho, *, resolver_uniprot=None
             if _RE_CHEMBL.fullmatch(termo):
                 alvos.append({"alvo_chembl_id": termo.upper(), "alvo": "",
                               "organismo": "", "origem_alvo": ORIGEM_PADRAO})
+                continue
+            # O ID do ChEMBL e conferido ANTES: `CHEMBL\d+` nunca casa o
+            # padrao do UniProt, mas a ordem deixa a precedencia explicita.
+            if not organismos.strip() and RE_UNIPROT.fullmatch(termo):
+                alvos.extend(_expandir_acesso(
+                    termo, expandir_uniprot, n, problemas))
                 continue
             lista = [o.strip() for o in organismos.split(",") if o.strip()]
             if not lista:
@@ -359,7 +426,7 @@ def _ler_lista_de_alvos(caminho, *, resolver_uniprot=None
     return _deduplicar_alvos(alvos, problemas), problemas
 
 
-def ler_alvos(caminho, *, resolver_uniprot=None
+def ler_alvos(caminho, *, resolver_uniprot=None, expandir_uniprot=None
               ) -> tuple[list[dict], list[Problema]]:
     """Alvos da entrada, deduplicados pela identidade de `_identidade`.
 
@@ -369,15 +436,28 @@ def ler_alvos(caminho, *, resolver_uniprot=None
     identidade sobe para o UniProt e alvos que sao a mesma proteina se dobram.
     """
     if _e_lista_de_alvos(caminho):
-        return _ler_lista_de_alvos(caminho, resolver_uniprot=resolver_uniprot)
+        return _ler_lista_de_alvos(caminho, resolver_uniprot=resolver_uniprot,
+                                   expandir_uniprot=expandir_uniprot)
     cabecalho, linhas, problemas = _ler_tabela(caminho)
-    if cabecalho and "alvo_chembl_id" not in cabecalho and not _exigir(
-            cabecalho, ["alvo", "organismo"], problemas):
+    if (cabecalho and "alvo_chembl_id" not in cabecalho
+            and "uniprot" not in cabecalho
+            and not _exigir(cabecalho, ["alvo", "organismo"], problemas)):
         return [], problemas
     alvos: list[dict] = []
     for n, linha in linhas:
         chembl_id = texto(linha.get("alvo_chembl_id")).upper()
         nome, organismo = texto(linha.get("alvo")), texto(linha.get("organismo"))
+        acesso = texto(linha.get("uniprot")).upper()
+        # O acesso declarado tem precedencia sobre nome+organismo, e nao sobre
+        # o ID do ChEMBL: quem deu o ID ja deu a identidade mais especifica que
+        # o ChEMBL reconhece, e expandir por cima dela multiplicaria o alvo.
+        if acesso and not chembl_id:
+            if not RE_UNIPROT.fullmatch(acesso):
+                problemas.append(Problema(
+                    n, "uniprot", f"{acesso}: nao e acesso UniProt", "erro"))
+                continue
+            alvos.extend(_expandir_acesso(acesso, expandir_uniprot, n, problemas))
+            continue
         if not chembl_id:
             if not nome:
                 problemas.append(Problema(
@@ -399,6 +479,33 @@ def ler_alvos(caminho, *, resolver_uniprot=None
     if resolver_uniprot is not None:
         return reidentificar_alvos(alvos, resolver_uniprot, problemas), problemas
     return _deduplicar_alvos(alvos, problemas), problemas
+
+
+def expandir_alvos_declarados(alvos: list[dict], expandir,
+                              problemas: list[Problema]) -> list[dict]:
+    """Expande, COM REDE, os alvos declarados por acesso UniProt.
+
+    A leitura de `--alvos` acontece antes de o cache de rede abrir, por
+    contrato: entrada vazia, coluna faltando e organismo ausente tem de virar
+    erro sem gastar requisicao. Ela deixa, para cada acesso, uma linha
+    marcadora com `uniprot_declarado` e o resto vazio; este passo a troca pelos
+    alvos do ChEMBL que contem o acesso. E a mesma forma de
+    `reidentificar_alvos`, que anota o UniProt depois, com o cache em maos.
+
+    Idempotente: linha que JA tem ID do ChEMBL nao e reexpandida -- ela veio
+    com ID ou ja passou por aqui, e reexpandir multiplicaria o alvo a cada
+    execucao.
+    """
+    if expandir is None:
+        return alvos
+    saida: list[dict] = []
+    for alvo in alvos:
+        acesso = (alvo.get("uniprot_declarado") or "").strip()
+        if not acesso or (alvo.get("alvo_chembl_id") or "").strip():
+            saida.append(alvo)
+            continue
+        saida.extend(_expandir_acesso(acesso, expandir, 0, problemas))
+    return saida
 
 
 def ler_sintomas(caminho) -> list[str]:

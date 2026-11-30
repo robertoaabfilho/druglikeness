@@ -117,7 +117,7 @@ git clone https://github.com/robertoaabfilho/druglikeness.git
 cd druglikeness
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                                  # 1.142 testes, nenhum usa rede
+python -m pytest -q                                  # 1.163 testes, nenhum usa rede
 ```
 
 Depois:
@@ -240,11 +240,37 @@ cp exemplos/alvos.dor_neuropatica.txt input/alvos.txt
 cp exemplos/sintomas.dor_neuropatica.txt input/sintomas.txt
 ```
 
-Formatos aceitos em `--alvos`: uma lista `ID  # comentário`, uma lista
-`nome | organismo[, organismo]`, ou um TSV com `alvo_chembl_id` — ou com
-`alvo` + `organismo`. **Organismo é obrigatório quando o alvo vem por nome**: o
-mesmo nome existe em várias espécies, e adivinhar a espécie escolheria o alvo
-no lugar do pesquisador.
+Formatos aceitos em `--alvos`:
+
+| forma | exemplo |
+|---|---|
+| ID do ChEMBL | `CHEMBL233  # receptor opioide mu` |
+| **acesso UniProt** | `Q15858  # SCN9A, Nav1.7` |
+| nome + organismo | `DNA gyrase \| Escherichia coli` |
+| TSV | coluna `alvo_chembl_id`, ou `uniprot`, ou `alvo` + `organismo` |
+
+**Organismo é obrigatório quando o alvo vem por nome**: o mesmo nome existe em
+várias espécies, e adivinhar a espécie escolheria o alvo no lugar do
+pesquisador.
+
+**O acesso UniProt expande para todos os alvos do ChEMBL que o contêm**, e não
+para o melhor deles. A mesma proteína aparece como `SINGLE PROTEIN` e dentro de
+`PROTEIN COMPLEX`, `PROTEIN FAMILY` ou `SELECTIVITY GROUP`, e **cada um desses
+alvos tem o seu conjunto de ensaios** — ficar com um só jogaria fora a medida
+dos outros. Não há risco de dobrar ensaio nisso: IDs do ChEMBL diferentes têm
+conjuntos diferentes, e a faixa agrega por `max`. A etapa diz quantos alvos
+cada acesso produziu, porque um acesso que vira quatro alvos muda o que a
+execução mede.
+
+O acesso declarado fica em `uniprot_declarado`; `uniprot` continua sendo a
+identidade **anotada**. Se o acesso pedido fosse escrito em `uniprot`, todos os
+alvos da expansão teriam a mesma chave de identidade e a deduplicação os
+reduziria a um — desfazendo a expansão.
+
+Declarar por UniProt conserta **identidade, não cobertura**: se nenhum alvo do
+ChEMBL contém o acesso, não há acervo medido nem coluna no modelo, e a linha é
+recusada com essa frase — a proteína existe no UniProt e não é alvo ali. É o
+caso das enzimas de sialilação do LOS de *Campylobacter jejuni*.
 
 O `main.py` confere esses caminhos **antes** de rodar qualquer etapa, e diz
 quais faltam. Sem essa conferência, a etapa 1 leria os 107 mil ligantes antes
@@ -1072,7 +1098,7 @@ há processo filho nenhum e a questão não existe.
 ## Testes
 
 ```bash
-python -m pytest -q      # 1.142 testes
+python -m pytest -q      # 1.163 testes
 ```
 
 Nenhum usa rede — a fixture `sem_rede` bloqueia socket de internet e falha o

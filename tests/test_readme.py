@@ -197,10 +197,19 @@ def test_o_readme_distingue_o_teto_de_taxa_do_teto_de_COBERTURA():
     Dizer so "o acervo remove o teto" prometeria ao pesquisador um criterio
     atuante que ele nao vai ter. `indeterminado` por falta de DOCUMENTO e a
     resposta certa, e tem de estar escrito."""
-    assert "sem bula no openFDA" in README or "cobertura" in README.lower()
-    i = README.lower().index("cobertura")
-    trecho = README[max(0, i - 600):i + 900].lower()
-    assert "indeterminado" in trecho
+    # Ancora na SECAO do acervo, nao na primeira ocorrencia da palavra
+    # "cobertura" no documento -- a mesma licao de
+    # `test_descreve_o_retomar_como_ele_e_hoje`. A palavra e comum, e quando
+    # ela passou a aparecer antes (na expansao por UniProt, "conserta
+    # identidade, nao cobertura") este teste quebrou apontando para um trecho
+    # que nunca foi o assunto dele.
+    inicio = README.index("O acervo remove o teto de taxa")
+    secao = README[inicio:]
+    secao = secao[:secao.index("\n## ", 3)] if "\n## " in secao[3:] else secao
+    baixo = secao.lower()
+    assert "cobertura" in baixo
+    assert "indeterminado" in baixo
+    assert "sem bula" in baixo
 
 
 def test_o_readme_diz_o_numero_certo_de_testes():
