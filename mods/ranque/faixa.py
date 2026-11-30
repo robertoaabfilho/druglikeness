@@ -228,7 +228,13 @@ def _associacao(linha, mapa) -> tuple[str, str]:
 _DETALHE_DA_MEDIDA = {"medida_relacao": "relacao",
                       "medida_relatada": "atividade_relatada",
                       "medida_documento": "documento",
-                      "medida_ano": "ano"}
+                      "medida_ano": "ano",
+                      # `pchembl` e, por regra, nao calculada. A unica excecao
+                      # declarada e a conversao de MIC em ug/mL por massa molar
+                      # (ver `mods/evidencias/medido.py`), e um numero derivado
+                      # ordena igual a um curado -- logo o leitor tem de poder
+                      # separar os dois sem ler prosa.
+                      "medida_pchembl_origem": "pchembl_origem"}
 
 
 def classificar(linhas: list[dict], *, p_negativo: float | None,
@@ -302,6 +308,7 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
                  "veredito": VEREDITO_SEM_EVIDENCIA, "veredito_motivo": "",
                  "medida_relacao": "", "medida_relatada": "",
                  "medida_documento": "", "medida_ano": "",
+                 "medida_pchembl_origem": "",
                  # Vazio e nao 0: a contagem so existe se houver medida, e um
                  # zero numa coluna de contagem convida a somar.
                  "medida_n_ensaios": "",

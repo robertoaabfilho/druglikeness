@@ -1,0 +1,39 @@
+{
+  "_nota": "TESTE: 20 antibioticos contra Streptococcus agalactiae (GBS). Entradas em input/gbs/, saidas em tsv/gbs/ -- nada aqui toca input/ nem tsv/, que sao a execucao de producao. Os parametros de modelo sao os mesmos de json/config.json; so os caminhos mudam.",
+  "etapa1": {
+    "ligantes": "input/gbs/ligantes.tsv",
+    "alvos": "input/gbs/alvos.txt",
+    "sintomas": "input/gbs/sintomas.txt",
+    "saida": "tsv/gbs/etapa1/evidencias.tsv",
+    "alvos_enriquecidos": "tsv/gbs/etapa1/alvos_enriquecidos.tsv",
+    "evidencias_chembl": "input/gbs/evidencias_chembl.csv",
+    "checkpoint": "modelo/ecfp4_fold_4.pt",
+    "rotulos": "modelo/target_labels.tsv",
+    "cache": "json/cache_rede",
+    "corte": 0.1,
+    "corte_associacao": 0.4,
+    "teto_via": 150,
+    "efo": []
+  },
+  "portao": {
+    "evidencias": "tsv/gbs/etapa1/evidencias.tsv",
+    "ligantes": "input/gbs/ligantes.tsv",
+    "alvos": "tsv/gbs/etapa1/alvos_enriquecidos.tsv",
+    "saida": "tsv/gbs/portao",
+    "cache": "json/cache_rede",
+    "gpu": false,
+    "acervo_bula": null
+  },
+  "ranking": {
+    "evidencias": "tsv/gbs/etapa1/evidencias.tsv",
+    "ligantes": "input/gbs/ligantes.tsv",
+    "alvos": "tsv/gbs/etapa1/alvos_enriquecidos.tsv",
+    "portao": "tsv/gbs/portao/portao.tsv",
+    "saida": "tsv/gbs/ranking",
+    "checkpoint": "modelo/ecfp4_fold_4.pt",
+    "rotulos": "modelo/target_labels.tsv",
+    "manifesto_etapa1": "tsv/gbs/etapa1/manifesto.json",
+    "gpu": false,
+    "minimo_treino": 50
+  }
+}

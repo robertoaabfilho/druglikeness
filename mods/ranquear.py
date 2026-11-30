@@ -51,6 +51,7 @@ from mods.evidencias.manifesto import (hashes_de_entrada_ausentes,
                                        verificar_manifesto)
 from mods.evidencias.esquema import TIPO_PREDITO
 from mods.evidencias.resumo import MINIMO_TREINO
+from mods.quimica import forma_parental, inchikey_de, molecula
 from mods.portao.esquema import EscritorTSV, ler_tsv
 from mods.evidencias import pdb as mod_pdb
 from mods.ranque import dominio, esquema, negativo
@@ -446,13 +447,32 @@ def _ligantes_de_entrada(caminho) -> dict[str, tuple[str, str]]:
 
     Serve a dois propositos: o SMILES alimenta o canal negativo, e a lista de
     chaves e a unica forma de saber quem a etapa 1 conhecia e `evidencias.tsv`
-    nao menciona."""
+    nao menciona.
+
+    A chave vem da COLUNA quando ela existe, e e DERIVADA do SMILES quando
+    nao -- a etapa 1 exige so `nome` e `smiles` e deriva o resto, e uma
+    entrada que ela aceita nao pode degradar aqui. Degradava em silencio:
+    sem a coluna o mapa saia vazio, `lista.tsv` perdia quem nao tem linha de
+    evidencia, a coluna `smiles` saia vazia e o canal negativo ficava
+    indeterminado em todos -- relatado como "composto(s) sem fingerprint",
+    que culpa o RDKit por SMILES que ele le.
+
+    A coluna PREVALECE sobre a derivacao, e nao o contrario: `evidencias.tsv`
+    foi escrito com a chave que a etapa 1 gravou, e recalcular por cima
+    descasaria o join se as duas execucoes tiverem RDKit de versoes
+    diferentes. Derivar e o caminho de falta."""
     if not caminho:
         return {}
     por_composto: dict[str, tuple[str, str]] = {}
     for linha in ler_tsv(caminho):
+        smiles_da_linha = (linha.get("smiles") or "").strip()
         chave_composto = (linha.get("inchikey_parental")
                           or linha.get("ligante_inchikey_parental") or "").strip()
+        if not chave_composto and smiles_da_linha:
+            # O MESMO caminho da etapa 1 (`entrada.ler_ligantes`): molecula ->
+            # forma parental -> InChIKey. SMILES ilegivel nao gera chave, e a
+            # linha fica fora -- chave vazia colidiria com toda outra ilegivel.
+            chave_composto = inchikey_de(forma_parental(molecula(smiles_da_linha)))
         if chave_composto and chave_composto not in por_composto:
             por_composto[chave_composto] = (
                 (linha.get("nome") or linha.get("ligante") or "").strip(),
@@ -963,6 +983,8 @@ def main(argv=None) -> int:
                     "p_afirmativo": _texto(resultado["p_afirmativo"]),
                     "valor_previsto": _texto(resultado["valor_previsto"]),
                     "pchembl": _texto(resultado["pchembl"]),
+                    "medida_pchembl_origem":
+                        resultado["medida_pchembl_origem"],
                     "medida_relacao": resultado["medida_relacao"],
                     "medida_relatada": resultado["medida_relatada"],
                     "medida_n_ensaios": resultado["medida_n_ensaios"],

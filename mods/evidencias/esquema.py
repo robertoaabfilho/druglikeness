@@ -14,6 +14,13 @@ Regras do formato
   (a base real tem milhoes de linhas).
 * Procedencia nunca se mistura: `pchembl` so recebe medida; probabilidade
   de modelo nao tem coluna aqui.
+* `pchembl_origem` diz de onde o numero da coluna `pchembl` veio: `fonte`
+  quando o arquivo de ensaios o trouxe, `derivado_de_concentracao_massica`
+  quando ele foi convertido de MIC em ug/mL pela massa molar, e vazio quando
+  nao ha pchembl. A derivacao existe porque o ChEMBL nao converte unidade de
+  massa (mede o MESMO MIC e atribui pchembl quando a unidade e nM), e sem ela
+  um painel antibacteriano inteiro fica sem valor comparavel; a coluna existe
+  porque um numero derivado nao pode ser indistinguivel de um numero curado.
 
 Escape (reversivel)
 -------------------
@@ -42,7 +49,8 @@ COLUNAS_EVIDENCIA = [
     "correspondencia_ligante", "alvo_chembl_id", "alvo_uniprot", "alvo",
     "organismo", "tipo_alvo", "origem_alvo",
     "tipo_evidencia", "fonte", "atividade_relatada", "medida", "relacao",
-    "valor", "unidade", "pchembl", "tipo_ensaio", "ensaio_descricao",
+    "valor", "unidade", "pchembl", "pchembl_origem",
+    "tipo_ensaio", "ensaio_descricao",
     "triagem_hts", "confianca_ensaio", "n_moleculas_treino", "documento",
     "pmid", "ano", "procedencia",
 ]

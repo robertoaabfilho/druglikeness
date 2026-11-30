@@ -79,3 +79,23 @@ def inchikey_de(mol) -> str:
         return Chem.MolToInchiKey(mol) or ""
     except Exception:
         return ""
+
+
+def massa_molar(mol) -> float | None:
+    """Massa molar em g/mol, ou None quando nao ha molecula.
+
+    `Descriptors.MolWt`, o mesmo que `mods/portao/propriedades.py` publica em
+    `peso_molecular`: uma fonte so, para que a conversao de MIC em ug/mL para
+    pchembl e a coluna do portao nao possam discordar.
+
+    None e nunca 0.0: zero dividiria a conversao por zero ou, pior, produziria
+    um pchembl enorme a partir de nenhum dado.
+    """
+    if mol is None:
+        return None
+    try:
+        from rdkit.Chem import Descriptors
+        m = float(Descriptors.MolWt(mol))
+    except Exception:
+        return None
+    return m if m > 0 else None

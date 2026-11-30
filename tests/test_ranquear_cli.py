@@ -1318,3 +1318,60 @@ def test_referencia_sem_pchembl_nomeia_o_vizinho_sem_a_forca(tmp_path):
     linha = _ler(destino / NOME_LISTA)[0]
     assert linha["similar_mais_proximo"].startswith("CHEMBL_M")
     assert linha["similar_pchembl"] == ""
+
+
+# ===========================================================================
+# `ligantes.tsv` sem `inchikey_parental`: a fase 3 deriva, como a etapa 1
+# ===========================================================================
+def test_a_fase_3_deriva_a_chave_parental_do_smiles(tmp_path):
+    """A etapa 1 exige so `nome` e `smiles` e DERIVA `inchikey_parental` do
+    SMILES; a fase 3 lia a coluna pronta e, nao a achando, devolvia mapa
+    vazio. O efeito, medido no painel de 20 antibioticos contra GBS: dois
+    compostos desapareceram de `lista.tsv` (18 de 20, nem em
+    `nao_ranqueados`), a coluna `smiles` saiu vazia em todas as linhas e o
+    canal negativo ficou indeterminado em todos -- com a unica mensagem sendo
+    `18 composto(s) sem fingerprint`, que culpa o RDKit por SMILES que o RDKit
+    le.
+
+    A chave derivada aqui tem de ser a MESMA que `ler_ligantes` produz: e ela
+    que casa as duas pontas."""
+    from mods.evidencias.entrada import ler_ligantes
+    from mods.ranquear import _ligantes_de_entrada
+
+    caminho = _tsv(tmp_path / "ligantes.tsv", ["nome", "smiles"],
+                   [{"nome": "Penicilina G", "smiles": "CC1(C)S[C@@H]2[C@H]"
+                     "(NC(=O)Cc3ccccc3)C(=O)N2[C@H]1C(=O)O"}])
+    esperado = ler_ligantes(caminho)[0][0]["inchikey_parental"]
+    assert esperado, "a etapa 1 nao derivou a chave; teste invalido"
+
+    lido = _ligantes_de_entrada(caminho)
+    assert list(lido) == [esperado]
+    assert lido[esperado][0] == "Penicilina G"
+    assert lido[esperado][1].startswith("CC1(C)S")
+
+
+def test_a_chave_informada_prevalece_sobre_a_derivada(tmp_path):
+    """Derivar e o CAMINHO DE FALTA, nao um recalculo: `evidencias.tsv` foi
+    escrito com a chave que a etapa 1 gravou, e trocar a chave aqui por uma
+    recalculada com outra versao do RDKit descasaria o join."""
+    from mods.ranquear import _ligantes_de_entrada
+
+    caminho = _tsv(tmp_path / "ligantes.tsv",
+                   ["nome", "smiles", "inchikey_parental"],
+                   [{"nome": "X", "smiles": "CCO",
+                     "inchikey_parental": "CHAVE-DA-ETAPA1-N"}])
+    assert list(_ligantes_de_entrada(caminho)) == ["CHAVE-DA-ETAPA1-N"]
+
+
+def test_smiles_ilegivel_nao_inventa_chave(tmp_path):
+    """Sem molecula nao ha chave. A linha fica fora do mapa em vez de entrar
+    com chave vazia, que colidiria com toda outra linha ilegivel."""
+    from mods.ranquear import _ligantes_de_entrada
+
+    caminho = _tsv(tmp_path / "ligantes.tsv", ["nome", "smiles"],
+                   [{"nome": "Quebrado", "smiles": "C1CC"},
+                    {"nome": "Bom", "smiles": "CCO"}])
+    lido = _ligantes_de_entrada(caminho)
+    assert len(lido) == 1
+    assert "" not in lido
+    assert next(iter(lido.values()))[0] == "Bom"

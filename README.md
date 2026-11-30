@@ -117,7 +117,7 @@ git clone https://github.com/robertoaabfilho/druglikeness.git
 cd druglikeness
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                                  # 1.059 testes, nenhum usa rede
+python -m pytest -q                                  # 1.075 testes, nenhum usa rede
 ```
 
 Depois:
@@ -397,6 +397,19 @@ previsão são quatro linhas.
 A regra que não pode ser ignorada: **`pchembl` é a única coluna de evidência
 medida.** Previsto nunca se mistura com medido.
 
+`pchembl` vem da fonte, com **uma exceção declarada**: concentração em massa
+por volume (MIC em µg/mL) é convertida em molaridade pela massa molar do
+SMILES, e `pchembl_origem` diz qual dos dois casos é — `fonte` ou
+`derivado_de_concentracao_massica`. A conversão existe porque o ChEMBL deriva
+`pchembl` do **mesmo** MIC quando a unidade é nM e não o deriva quando é
+µg/mL: medido no painel de 20 antibióticos contra *Streptococcus agalactiae*,
+**0 de 471 ensaios** traziam `pchembl`, a faixa medida não existia e quatro
+compostos com ensaio publicado saíam como `sem evidência` — a vancomicina,
+segunda linha padrão em GBS, entre eles. A derivação exige as três pontas
+(unidade na tabela declarada, relação `=`, massa molar do ligante) e, faltando
+qualquer uma, a célula fica vazia. O acervo de produção não é afetado:
+175.286 das suas linhas estão em nM e **nenhuma** em unidade de massa.
+
 A entrada é lida **offline**, antes de o cache de rede abrir: entrada vazia,
 coluna faltando e organismo ausente têm de virar erro sem gastar requisição. O
 UniProt — que é a identidade do alvo — exige rede, e por isso é anotado numa
@@ -429,14 +442,14 @@ arquivo, gravada na hora. Versão de serviço indeterminada **para** a execuçã
 servir cache de uma versão sob o nome de outra produziria um manifesto que
 descreve uma execução que não houve.
 
-As 27 colunas de `evidencias.tsv`:
+As 28 colunas de `evidencias.tsv`:
 
 | bloco | colunas |
 |---|---|
 | ligante | `ligante`, `ligante_inchikey_parental`, `ligante_chembl_id`, `correspondencia_ligante` |
 | alvo | `alvo_chembl_id`, `alvo_uniprot`, `alvo`, `organismo`, `tipo_alvo`, `origem_alvo` |
 | classe | `tipo_evidencia` (medida ou prevista), `fonte` |
-| a medida | `atividade_relatada`, `medida`, `relacao`, `valor`, `unidade`, `pchembl` |
+| a medida | `atividade_relatada`, `medida`, `relacao`, `valor`, `unidade`, `pchembl`, `pchembl_origem` |
 | o ensaio | `tipo_ensaio`, `ensaio_descricao`, `triagem_hts`, `confianca_ensaio` |
 | o alvo no modelo | `n_moleculas_treino` |
 | a citação | `documento`, `pmid`, `ano` |
@@ -719,7 +732,7 @@ bibliografia. `veredito_motivo` diz a razão literal.
 
 ---
 
-## As 43 colunas de `lista.tsv` e `ranking.tsv`
+## As 44 colunas de `lista.tsv` e `ranking.tsv`
 
 As duas tabelas têm **o mesmo cabeçalho**, porque é a mesma linha.
 
@@ -731,7 +744,7 @@ As duas tabelas têm **o mesmo cabeçalho**, porque é a mesma linha.
 | decisão | `faixa`, `valor` | a faixa e o número que ordenou |
 | autorização | `veredito`, `veredito_motivo` | o que a linha autoriza |
 | canal medido | `alvo_medido`, `alvo_medido_uniprot`, `alvo_medido_procedencia`, `alvo_medido_escore_associacao`, `alvo_medido_sintoma` | o alvo da medida, com seu escore de doença |
-| a medida | `pchembl`, `medida_relacao`, `medida_relatada`, `medida_n_ensaios`, `medida_documento`, `medida_ano`, `medida_sem_pchembl` | o que a medida afirma |
+| a medida | `pchembl`, `medida_pchembl_origem`, `medida_relacao`, `medida_relatada`, `medida_n_ensaios`, `medida_documento`, `medida_ano`, `medida_sem_pchembl` | o que a medida afirma |
 | canal previsto | `alvo_previsto`, `alvo_previsto_uniprot`, `alvo_previsto_procedencia`, `alvo_previsto_escore_associacao`, `alvo_previsto_sintoma` | o alvo da previsão, que pode ser outro |
 | a previsão | `p_afirmativo`, `valor_previsto`, `p_negativo`, `alvo_negativo` | `p` cru, `p × (1 − p_negativo)`, e o antialvo deduzido |
 | por que esta previsão | `sim_top5`, `similar_mais_proximo`, `similar_sim`, `similar_pchembl`, `zona_dominio`, `previsto_auroc_da_zona` | a leitura de similaridade e a confiabilidade medida |
@@ -928,7 +941,7 @@ há processo filho nenhum e a questão não existe.
 ## Testes
 
 ```bash
-python -m pytest -q      # 1.059 testes
+python -m pytest -q      # 1.075 testes
 ```
 
 Nenhum usa rede — a fixture `sem_rede` bloqueia socket de internet e falha o

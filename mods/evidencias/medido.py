@@ -23,8 +23,16 @@ Regras
   ficam (a fase 2 decide) mas filtraveis por esta coluna, sem ler prosa.
   Linhas previstas deixam a coluna vazia.
 * `valor` e `unidade` NAO sao comparaveis entre linhas (120 nM e 78% nao se
-  ordenam). `pchembl` e a unica coluna comparavel e fica vazia quando a fonte
-  nao a traz; nunca e calculada nem preenchida com outra coisa.
+  ordenam). `pchembl` e a unica coluna comparavel.
+* `pchembl` tem UMA excecao declarada a regra de nao ser calculada: a
+  conversao de unidade de MASSA por volume (MIC em ug/mL) para molaridade,
+  pela massa molar do SMILES. Ela existe porque o ChEMBL deriva pchembl do
+  MESMO MIC quando a unidade e nM e nao o deriva quando e ug/mL -- sem a
+  conversao, um painel antibacteriano inteiro fica sem valor comparavel e
+  compostos com ensaio publicado saem como "sem evidencia". A derivacao e
+  anunciada em `pchembl_origem` e exige as tres pontas (unidade na tabela
+  declarada, relacao `=`, massa molar do ligante); faltando qualquer uma, a
+  celula fica vazia. Fora disso, `pchembl` continua vindo so da fonte.
 * `confianca_ensaio` fica vazia: o arquivo de origem nao a traz.
 * Erro de resolucao de UM ligante ou alvo (`ListaTruncada`, `RespostaInesperada`,
   rede) vira problema em `contagens["problemas"]` e o resto segue.
@@ -38,6 +46,7 @@ from pathlib import Path
 from typing import Callable, Iterator
 
 from mods.evidencias.chembl import ListaTruncada, RespostaInesperada
+from mods.quimica import massa_molar, molecula
 from mods.evidencias import esquema
 from mods.evidencias.esquema import formatar_atividade
 
@@ -50,6 +59,51 @@ csv.field_size_limit(1 << 24)
 def e_triagem(descricao: str) -> bool:
     """Varredura HTS de painel, em vez de ensaio dirigido a um alvo."""
     return "PUBCHEM_BIOASSAY" in descricao or "qHTS" in descricao
+
+
+# Concentracao em MASSA por volume, em gramas por litro. Tabela DECLARADA, e
+# nao um parser de unidade: uma grafia que nao esta aqui nao converte, e e isso
+# que impede `%` de inibicao e `mm` de halo de virarem molaridade.
+#
+# O ChEMBL grafa ug/mL de quatro maneiras no mesmo acervo (`ug.mL-1` e a
+# canonica, `ug ml-1` aparece em 15 das 1.987 linhas de GBS). mg/L e o MESMO
+# numero que ug/mL, e esta aqui porque a literatura de antibiotico usa as duas
+# grafias para a mesma medida.
+GRAMAS_POR_LITRO = {
+    "ug.ml-1": 1e-3, "ug ml-1": 1e-3, "ug/ml": 1e-3, "ug ml^-1": 1e-3,
+    "mcg/ml": 1e-3, "mg/l": 1e-3, "mg.l-1": 1e-3, "mg l-1": 1e-3,
+    "ng/ml": 1e-6, "ng.ml-1": 1e-6, "ug/l": 1e-6, "ug.l-1": 1e-6,
+    "mg/ml": 1.0, "mg.ml-1": 1.0, "g/l": 1.0, "g.l-1": 1.0,
+}
+
+# So a IGUALDADE converte. `> 32 ug/mL` afirma "nao se mediu acima daqui", que
+# e um teto e nao uma medida, e o proprio ChEMBL segue essa regra: das 9 linhas
+# de GBS que trazem pchembl, as 9 sao `=`.
+RELACAO_QUE_CONVERTE = "="
+
+ORIGEM_DA_FONTE = "fonte"
+ORIGEM_DERIVADA = "derivado_de_concentracao_massica"
+
+
+def pchembl_de_concentracao_massica(valor, unidade: str,
+                                    massa_molar) -> float | None:
+    """pchembl = -log10(mol/L) a partir de concentracao em massa, ou None.
+
+    None -- e nunca um numero -- quando falta qualquer uma das tres pontas:
+    unidade fora de `GRAMAS_POR_LITRO`, valor nao positivo (log10(0) nao
+    existe, MIC negativa nao existe) ou massa molar ausente.
+
+    Isto NAO e uma grandeza nova: e a conversao de unidade que a fonte deixou
+    de fazer. O ChEMBL deriva pchembl do mesmo MIC quando a unidade e nM.
+    Quem consome a coluna sabe que o numero foi derivado por
+    `pchembl_origem`.
+    """
+    fator = GRAMAS_POR_LITRO.get((unidade or "").strip().casefold())
+    if fator is None or valor is None or valor <= 0:
+        return None
+    if not massa_molar or massa_molar <= 0:
+        return None
+    return -math.log10(valor * fator / massa_molar)
 
 
 COLUNAS_OBRIGATORIAS = ("InChIKey", "alvo", "organismo_alvo", "medida", "valor",
@@ -181,6 +235,19 @@ def linhas_medidas(caminho_csv: str, ligantes: list[dict], alvos: list[dict], *,
             if chave:
                 por_chave.setdefault(chave, lig)
     ids_ligante: dict[str, str] = {}
+    massas: dict[int, float | None] = {}
+
+    def massa_do_ligante(lig: dict) -> float | None:
+        """Massa molar do SMILES do ligante, calculada UMA vez por ligante.
+
+        O SMILES e o da entrada do usuario, nao o da forma parental: MIC em
+        ug/mL se refere a massa da substancia ensaiada. Ligante sem SMILES fica
+        sem massa, e a derivacao nao acontece."""
+        chave = id(lig)
+        if chave not in massas:
+            massas[chave] = massa_molar(molecula((lig.get("smiles") or "").strip()))
+        return massas[chave]
+
 
     def id_do_ligante(lig: dict) -> str:
         if lig.get("chembl_id"):
@@ -219,6 +286,13 @@ def linhas_medidas(caminho_csv: str, ligantes: list[dict], alvos: list[dict], *,
             unidade = (linha.get("unidade") or "").strip()
             valor = _numero(linha.get("valor"))
             pchembl = _numero(linha.get("pchembl"))
+            origem_pchembl = ORIGEM_DA_FONTE if pchembl is not None else ""
+            if pchembl is None and relacao == RELACAO_QUE_CONVERTE:
+                derivado = pchembl_de_concentracao_massica(
+                    valor, unidade, massa_do_ligante(lig))
+                if derivado is not None:
+                    pchembl = round(derivado, 2)
+                    origem_pchembl = ORIGEM_DERIVADA
             bruta = (linha.get("correspondencia") or "").strip()
             corresp = _correspondencia(bruta)
             exata = corresp == "exata"
@@ -261,6 +335,7 @@ def linhas_medidas(caminho_csv: str, ligantes: list[dict], alvos: list[dict], *,
                 "valor": "" if valor is None else _inteiro_se_inteiro(valor),
                 "unidade": unidade,
                 "pchembl": "" if pchembl is None else _inteiro_se_inteiro(pchembl),
+                "pchembl_origem": origem_pchembl,
                 "tipo_ensaio": (linha.get("tipo_ensaio") or "").strip(),
                 "ensaio_descricao": descricao,
                 "triagem_hts": "sim" if e_triagem(descricao) else "nao",

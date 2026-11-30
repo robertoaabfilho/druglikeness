@@ -65,3 +65,22 @@ def test_texto_trata_ausencia_como_vazio(entrada):
 
 def test_texto_preserva_o_valor_e_tira_o_espaco():
     assert quimica.texto("  1,8-cineol  ") == "1,8-cineol"
+
+
+# ===========================================================================
+# Massa molar: o que converte concentracao em massa para concentracao molar
+# ===========================================================================
+def test_massa_molar_da_penicilina_g():
+    """334,4 g/mol e o valor tabelado da penicilina G. A funcao existe para
+    converter MIC em ug/mL para pchembl, e um erro aqui desloca a faixa medida
+    inteira."""
+    from mods.quimica import massa_molar, molecula
+    mol = molecula("CC1(C)S[C@@H]2[C@H](NC(=O)Cc3ccccc3)C(=O)N2[C@H]1C(=O)O")
+    assert abs(massa_molar(mol) - 334.4) < 0.1
+
+
+def test_massa_molar_sem_molecula_e_none():
+    """None, nunca 0: massa zero faria a conversao dividir por zero ou, pior,
+    produzir um pchembl gigante a partir de nada."""
+    from mods.quimica import massa_molar
+    assert massa_molar(None) is None

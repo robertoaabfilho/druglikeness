@@ -14,7 +14,8 @@ COLUNAS_RANKING = [
     "veredito", "veredito_motivo",
     "alvo_medido", "alvo_medido_uniprot", "alvo_medido_procedencia",
     "alvo_medido_escore_associacao", "alvo_medido_sintoma",
-    "pchembl", "medida_relacao", "medida_relatada", "medida_n_ensaios",
+    "pchembl", "medida_pchembl_origem",
+    "medida_relacao", "medida_relatada", "medida_n_ensaios",
     "medida_documento", "medida_ano",
     "alvo_previsto", "alvo_previsto_uniprot", "alvo_previsto_procedencia",
     "alvo_previsto_escore_associacao", "alvo_previsto_sintoma",
@@ -82,6 +83,15 @@ COLUNAS_RANKING = [
 # publicado; colar o texto de um ensaio no numero de outro seria citacao falsa.
 # `medida_n_ensaios` e a unica agregacao, porque a pergunta dele ("quantas
 # vezes isto foi medido") nao cabe numa linha so.
+#
+# `medida_pchembl_origem` diz de onde o `pchembl` publicado veio: `fonte`, ou
+# `derivado_de_concentracao_massica` quando ele foi convertido de MIC em ug/mL
+# pela massa molar. A conversao e a UNICA excecao declarada a regra de `pchembl`
+# nunca ser calculada, e existe porque o ChEMBL nao converte unidade de massa:
+# medido no painel de 20 antibioticos contra GBS, 0 de 471 ensaios traziam
+# pchembl, a faixa medida nao existia e quatro compostos COM ensaio publicado
+# saiam como `sem evidencia`. Um numero derivado ordena igual a um curado, e
+# por isso ele nao pode ser indistinguivel dele.
 #
 # `medida_ano` sai separado de `medida_documento` para poder ser lido como
 # numero sem partir texto, e nenhum dos dois entra no valor: um ensaio de 2021

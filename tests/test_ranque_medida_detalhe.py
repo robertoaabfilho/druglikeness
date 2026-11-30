@@ -137,3 +137,32 @@ def test_o_detalhe_nao_muda_faixa_valor_nem_veredito():
     sem = classificar([_med(8.2)], p_negativo=None)
     for campo in ("faixa", "valor", "pchembl", "veredito", "alvo_medido"):
         assert com[campo] == sem[campo], campo
+
+
+# ===========================================================================
+# De onde veio o pchembl que ordenou
+# ===========================================================================
+def test_a_origem_do_pchembl_viaja_com_a_linha_que_o_deu():
+    """Um pchembl DERIVADO de MIC em ug/mL ordena igual a um pchembl curado
+    pela fonte, e o leitor tem de poder distinguir os dois sem ler prosa --
+    sobretudo porque a derivacao e uma excecao declarada a regra de `pchembl`
+    nunca ser calculada. A coluna descreve a MESMA linha que deu o numero
+    publicado, como as outras quatro do bloco `medida_*`."""
+    r = classificar([_med(6.13, pchembl_origem="derivado_de_concentracao_massica",
+                          relacao="=", atividade_relatada="MIC = 0.25 ug.mL-1")],
+                    p_negativo=None)
+    assert r["faixa"] == "1a" and r["pchembl"] == 6.13
+    assert r["medida_pchembl_origem"] == "derivado_de_concentracao_massica"
+
+
+def test_pchembl_da_fonte_diz_fonte():
+    r = classificar([_med(8.2, pchembl_origem="fonte")], p_negativo=None)
+    assert r["medida_pchembl_origem"] == "fonte"
+
+
+def test_linha_sem_medida_deixa_a_origem_vazia():
+    """Faixa prevista nao tem pchembl, logo nao tem origem de pchembl. Vazio e
+    nao `fonte`: dizer `fonte` afirmaria que houve um numero."""
+    r = classificar([_prev(0.4)], p_negativo=None)
+    assert r["medida_pchembl_origem"] == ""
+    assert classificar([], p_negativo=None)["medida_pchembl_origem"] == ""
