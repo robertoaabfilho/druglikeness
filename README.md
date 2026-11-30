@@ -100,6 +100,8 @@ Execução disparada no terminal aparece no painel; execução disparada no pain
 | `mods/openfda_massa.py` | o acervo do openFDA baixado e respondido localmente |
 | `mods/coletar_pdb.py` | a única peça que consulta o UniProt: preenche o cache UniProt → PDB |
 | `mods/anotar_pchembl.py` | acrescenta `pchembl` a `dados/referencias_alvo.tsv`, por junção, sem mexer no conjunto de linhas |
+| `mods/resolver_pubchem.py` | nome de fármaco → SMILES e InChIKey (PubChem PUG REST), escreve um `ligantes.tsv` |
+| `mods/coletar_chembl.py` | gera `evidencias_chembl.csv` consultando o ChEMBL **por composto** |
 | `mods/painel/` | a biblioteca do painel, testável sem servidor |
 | `mods/instantaneo.py` | traz os dados de origem para `input/`, com procedência |
 | `mods/empacotar.py` | o pacote para rodar noutra máquina |
@@ -117,7 +119,7 @@ git clone https://github.com/robertoaabfilho/druglikeness.git
 cd druglikeness
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                                  # 1.163 testes, nenhum usa rede
+python -m pytest -q                                  # 1.174 testes, nenhum usa rede
 ```
 
 Depois:
@@ -280,6 +282,41 @@ minutos de RDKit.
 A lista pode ser toda de produtos naturais, toda de sintéticos, ou mista: o
 pipeline não faz suposição nenhuma sobre a origem dos compostos, e não há
 coluna que a declare.
+
+### Se você só tem nomes
+
+`ler_ligantes` exige `nome` **e** `smiles`, e linha sem SMILES é erro. Listas
+reais são listas de nome — o Orange Book da FDA dá nome de produto e número de
+aplicação, nunca estrutura. Dois passos resolvem isso, cada um com cache e
+manifesto próprios:
+
+```bash
+python -m mods.resolver_pubchem --nomes nomes.txt \
+    --saida input/ligantes.tsv --cache dados/pubchem_por_nome.tsv
+
+python -m mods.coletar_chembl --ligantes input/ligantes.tsv \
+    --saida input/evidencias_chembl.csv
+```
+
+O resolvedor prefere o SMILES **com estereoquímica** — a InChIKey completa é a
+chave exata com que a evidência medida casa, e a forma sem estereoquímica
+casaria o enantiômero errado. Nome ambíguo não é resolvido em silêncio: usa o
+primeiro CID, diz quantos havia e registra os outros em
+`pubchem_cids_alternativos`. **Nome que o PubChem não conhece não gera linha** —
+inventar estrutura é pior que faltar uma, porque um SMILES errado produz
+fingerprint, previsão e faixa, e nada na tabela diria que o composto não é o
+que o nome diz.
+
+Sal e éster ficam como o PubChem os devolve; quem reduz à forma parental é
+`ler_ligantes`, pelo RDKit, e é ela que deduplica — as quatro formas de
+eritromicina do Orange Book colapsam em uma, com aviso nomeando as descartadas.
+
+O coletor de evidência consulta **por composto**, e a aritmética é o motivo:
+por alvo é 1 requisição por ~1.000 ensaios do alvo, barato com poucos alvos e
+inviável com os ~939 alvos humanos que o enriquecimento de uma doença produz;
+por composto é 1 requisição por composto e cobre todos os alvos de uma vez. Com
+isso a **versão do ChEMBL entra no manifesto** — antes o MD5 de um arquivo de
+138 MB era tudo que amarrava a medida.
 
 ## Rodar
 
@@ -1098,7 +1135,7 @@ há processo filho nenhum e a questão não existe.
 ## Testes
 
 ```bash
-python -m pytest -q      # 1.163 testes
+python -m pytest -q      # 1.174 testes
 ```
 
 Nenhum usa rede — a fixture `sem_rede` bloqueia socket de internet e falha o
