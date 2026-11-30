@@ -604,3 +604,30 @@ def test_o_teto_da_lista_enriquecida_sai_quando_ela_e_escrita(tmp_path):
     from mods import coletar_evidencias
     fonte = inspect.getsource(coletar_evidencias)
     assert "teto_da_lista_enriquecida" in fonte
+
+
+def test_execucao_com_rede_nao_culpa_a_rede_por_erro_de_codigo(tmp_path, capsys):
+    """Revisao: a execucao SEM `--sem-rede` resolvia o UniProt dentro de
+    `ler_alvos`, num bloco que chamava `chembl_mod` -- nome que nao existe no
+    modulo. O `except Exception` de `_anotar_uniprot` engolia o `NameError` e
+    publicava, por alvo, o aviso de que a rede nao resolveu o UniProt. O erro
+    tinha a forma exata de um estado legitimo (consulta falhou, a identidade
+    cai de nivel), e por isso nenhuma execucao o denunciou.
+
+    A resolucao de verdade acontece depois, com o cache aberto, em
+    `reidentificar_alvos` -- que e onde o proprio comentario do modulo diz que
+    ela tem de acontecer, porque exige rede e a leitura da entrada e offline.
+
+    Toda a suite da etapa 1 passava `--sem-rede`, o unico caminho em que o
+    bloco quebrado nao rodava. Este teste cobre o outro.
+    """
+    saida = tmp_path / "evidencias.tsv"
+    codigo = main(["--ligantes", "tests/dados/ligantes_minimo.tsv",
+                   "--alvos", "tests/dados/alvos_minimo.tsv",
+                   "--sintomas", "tests/dados/sintomas.txt",
+                   "--saida", str(saida)])
+    erro = capsys.readouterr().err
+    assert "nao resolvido" not in erro, erro
+    assert "chembl_mod" not in erro, erro
+    assert codigo == SAIDA_PARCIAL
+    assert saida.exists()

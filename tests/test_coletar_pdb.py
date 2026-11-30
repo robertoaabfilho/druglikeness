@@ -123,3 +123,37 @@ def test_o_manifesto_registra_a_coleta(tmp_path):
     assert manifesto["contagens"]["total_no_cache"] == 1
     assert manifesto["contagens"]["falharam"] == 1
     assert manifesto["problemas"] == ["P31645: 500 do servidor"]
+
+
+def test_a_coleta_interrompida_deixa_no_disco_o_que_a_rede_ja_custou(tmp_path):
+    """A coleta real passa de centenas de alvos e leva minutos. Enquanto o
+    cache so era gravado depois do laco, uma interrupcao -- SIGTERM, a sessao
+    caindo, a maquina desligando -- jogava fora TODAS as respostas obtidas, e a
+    execucao seguinte recomecava do zero.
+
+    O teste usa o intervalo de PRODUCAO (`pdb.A_CADA`), e nao um parametro
+    reduzido so para ele: um intervalo de teste provaria que o mecanismo
+    funciona com um numero que ninguem usa. A interrupcao e um
+    `KeyboardInterrupt`, que `completar` nao captura de proposito -- ele nao e
+    falha de um alvo, e sim o fim da execucao."""
+    n = pdb.A_CADA + 5
+    acessos = [f"P{i:05d}" for i in range(n)]
+    evid = _evidencias(tmp_path, acessos)
+    cache = tmp_path / "pdb.tsv"
+    limite = acessos[pdb.A_CADA + 2]
+
+    def obter(url):
+        acesso = url.split("/")[-1].split(".")[0]
+        if acesso == limite:
+            raise KeyboardInterrupt
+        return {"uniProtKBCrossReferences":
+                [{"database": "PDB", "id": "4DKL"}]}, "2026_04"
+
+    try:
+        coletar_pdb.main(["--entrada", evid, "--cache", str(cache)],
+                         obter=obter)
+    except KeyboardInterrupt:
+        pass
+    lido = pdb.ler_cache(cache)
+    assert len(lido) == pdb.A_CADA, sorted(lido)
+    assert lido[acessos[0]]["pdb"] == ["4DKL"]

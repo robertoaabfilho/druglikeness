@@ -18,7 +18,6 @@ tem de ser `OpenProcess` + `GetExitCodeProcess`, que e o que o painel do
 prospector ja fazia e que eu havia perdido na copia.
 """
 import os
-import sys
 from pathlib import Path
 
 import pytest

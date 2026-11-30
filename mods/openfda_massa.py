@@ -55,7 +55,6 @@ pulada, particao truncada e refeita. Interromper e seguro.
 import argparse
 import gzip
 import json
-import os
 import re
 import sqlite3
 import sys

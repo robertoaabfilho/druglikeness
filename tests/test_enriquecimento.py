@@ -155,7 +155,6 @@ def test_filtro_do_modelo_mede_o_corte():
 
 
 def test_alvos_do_chembl_marca_modelo_e_registra_falha_por_item():
-    from mods.evidencias.chembl import ListaTruncada
     alvo = {"target_chembl_id": "CHEMBL222", "pref_name": "NET",
             "organism": "Homo sapiens", "target_type": "SINGLE PROTEIN"}
     def obter(url):

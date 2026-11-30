@@ -36,7 +36,6 @@ def test_cada_faixa_tem_a_legenda_e_diz_se_ranqueia():
 
 
 def test_as_pastas_vem_de_caminhos():
-    from mods import caminhos
     pastas = {p["nome"] for p in estrutura.pastas()}
     assert {"input/", "mods/", "json/", "tsv/", "modelo/"} <= pastas
     assert all(p["papel"] for p in estrutura.pastas())

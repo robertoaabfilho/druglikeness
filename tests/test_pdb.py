@@ -18,7 +18,6 @@ quem le sabe de quando o dado e.
 
 Nada aqui usa rede: o buscador e injetado.
 """
-import pytest
 
 from mods.evidencias import pdb
 
@@ -159,3 +158,39 @@ def test_completar_registra_o_problema_e_segue(tmp_path):
     assert cache["P35372"]["pdb"] == ["4DKL"]
     assert "P31645" not in cache
     assert len(problemas) == 1 and "P31645" in problemas[0]
+
+
+# ------------------------------------------- a coleta grava antes do fim
+def test_completar_grava_a_cada_lote_e_nao_so_no_fim():
+    """Sem isto, uma coleta de centenas de alvos interrompida no meio devolve
+    o cache vazio: `completar` acumulava em memoria e quem gravava era o
+    coletor, DEPOIS do laco. Interromper deixava de fora tudo que a rede ja
+    havia custado, e a reexecucao comecava do zero.
+
+    O que se afirma aqui e o momento: a primeira gravacao acontece ANTES de a
+    ultima consulta terminar, e o que ela leva ao disco e o que ja estava
+    pronto naquele instante -- nao a lista inteira por referencia."""
+    fotos = []
+
+    def obter(url):
+        return {"uniProtKBCrossReferences":
+                [{"database": "PDB", "id": "4DKL"}]}, "2026_04"
+
+    cache = {}
+    pdb.completar(cache, [f"P{n:05d}" for n in range(5)], obter=obter,
+                  hoje="2026-11-29", ao_gravar=lambda c: fotos.append(dict(c)),
+                  a_cada=2)
+    assert [len(f) for f in fotos] == [2, 4]
+    assert "P00000" in fotos[0] and "P00002" not in fotos[0]
+
+
+def test_completar_sem_ao_gravar_segue_funcionando():
+    """O parametro e opcional: quem chama `completar` para preencher um cache
+    em memoria (os testes, e qualquer uso futuro) nao precisa de disco."""
+    def obter(url):
+        return {"uniProtKBCrossReferences": []}, "2026_04"
+
+    cache = {}
+    novos, problemas = pdb.completar(cache, ["P35372"], obter=obter,
+                                     hoje="2026-11-29")
+    assert (novos, problemas) == (1, [])

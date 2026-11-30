@@ -17,7 +17,6 @@ cada codigo de saida -- os dois sao decisoes de desenho que o codigo nao
 carrega em forma legivel, e os dois tem teste que exige que nenhum fique
 vazio.
 """
-from pathlib import Path
 
 from mods import caminhos
 from mods.ranque.esquema import MOTIVO_FAIXA_3

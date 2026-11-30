@@ -85,7 +85,7 @@ def bloco_entradas():
                     f"{time.strftime('%d/%m %H:%M', time.localtime(atual['mtime']))}")
             else:
                 st.caption("ainda nao fornecido")
-        if envio is not None and st.button(f"Gravar em input/", key=f"gravar_{papel}"):
+        if envio is not None and st.button("Gravar em input/", key=f"gravar_{papel}"):
             relato = entradas.receber(envio, papel)
             if relato["substituiu"]:
                 st.warning(

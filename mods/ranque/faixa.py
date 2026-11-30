@@ -312,11 +312,11 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
                  "similar_sim": "", "similar_pchembl": "",
                  "previsto_auroc_da_zona": ""}
 
-    faixa_medida = pchembl = linha_medida = None
+    faixa_medida = pchembl = None
     for faixa in ("1a", "1b"):
         pchembl, linha = _melhor(por_faixa[faixa], "pchembl")
         if pchembl is not None:
-            faixa_medida, linha_medida = faixa, linha
+            faixa_medida = faixa
             resultado.update(
                 pchembl=pchembl, alvo_medido=_nome_do_alvo(linha),
                 alvo_medido_uniprot=(linha.get("alvo_uniprot") or "").strip(),
@@ -336,12 +336,12 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
                              alvo_medido_sintoma=sintoma)
             break
 
-    faixa_prevista = valor_previsto = linha_prevista = None
+    faixa_prevista = valor_previsto = None
     for faixa in ("2a", "2b"):
         p, linha = _melhor(por_faixa[faixa], "valor")
         if p is None:
             continue
-        faixa_prevista, linha_prevista = faixa, linha
+        faixa_prevista = faixa
         valor_previsto = p if p_negativo is None else p * (1.0 - p_negativo)
         # A zona NAO entra no valor: ela desempata depois, em `chave`.
         # Multiplicar o `p` por um fator de confiabilidade exigiria uma

@@ -18,7 +18,6 @@ seria decidir pelo pesquisador num ponto em que ele tem alternativa.
 
 Nenhum teste aqui instala nada: o instalador e injetado.
 """
-import pytest
 
 from mods import dependencias
 
@@ -291,7 +290,6 @@ def test_toda_flag_da_etapa_2_que_muda_a_saida_esta_nas_chaves():
     flag; faltava provar que toda flag ALCANCAVEL pelo orquestrador esta como
     chave -- foi por essa fresta que `--acervo-bula` passou."""
     import re
-    from pathlib import Path
 
     from mods import caminhos, config
     fonte = (caminhos.RAIZ / "mods/aplicar_portao.py").read_text(

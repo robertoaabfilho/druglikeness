@@ -18,7 +18,6 @@ A regra que os dois consertos cumprem: **grava-se o que mudou, e nada mais.**
 """
 import json
 
-import pytest
 
 from mods import config
 from mods.painel import parametros

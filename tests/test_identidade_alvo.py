@@ -35,7 +35,6 @@ A rede nao vira pre-requisito
 `ler_alvos` e puro e offline, e a suite depende disso. O resolvedor entra por
 injecao, com padrao `None` que preserva o comportamento atual exatamente.
 """
-import pytest
 
 from mods.evidencias import chembl
 from mods.evidencias.entrada import ler_alvos

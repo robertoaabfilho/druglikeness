@@ -14,7 +14,6 @@ ausente (nao rodou), tabela vazia (rodou e nada ranqueou) e tabela parcial
 import json
 
 import pandas as pd
-import pytest
 
 from mods import caminhos
 from mods.painel import vistas

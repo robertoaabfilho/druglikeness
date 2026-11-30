@@ -122,19 +122,45 @@ def escrever_cache(caminho, cache: dict) -> None:
     escrever_texto(caminho, texto_do_cache(cache))
 
 
+# De quantas em quantas respostas novas o cache vai ao disco. Uma coleta de
+# centenas de alvos leva minutos de rede; se ela so gravasse no fim, uma
+# interrupcao -- um SIGTERM, a maquina desligando, a sessao caindo -- jogaria
+# fora tudo que a rede ja custou, e a reexecucao comecaria do zero. 25 e baixo
+# o bastante para que o prejuizo maximo seja pequeno e alto o bastante para que
+# a escrita atomica (arquivo temporario + troca) nao domine o tempo.
+A_CADA = 25
+
+
 def completar(cache: dict, acessos, *,
               obter: Callable[[str], tuple[dict, str]] = _obter_requests,
-              hoje: str | None = None) -> tuple[int, list[str]]:
+              hoje: str | None = None,
+              ao_gravar: Callable[[dict], None] | None = None,
+              a_cada: int = A_CADA) -> tuple[int, list[str]]:
     """Consulta so os acessos que FALTAM no cache; altera `cache` no lugar.
 
     Devolve (quantos entraram, problemas). Falha num alvo nao derruba os
-    outros e nao entra no cache: ver o cabecalho do modulo."""
+    outros e nao entra no cache: ver o cabecalho do modulo.
+
+    `ao_gravar(cache)` -- quando dado -- e chamado a cada `a_cada` respostas
+    novas, para que a coleta sobreviva a uma interrupcao: o que ja foi
+    consultado fica no disco, e a execucao seguinte retoma de onde parou,
+    porque `completar` ja pula o que esta no cache. O fim NAO e gravado aqui:
+    quem chama grava uma vez depois do laco, junto com o manifesto, e assim o
+    arquivo e o manifesto descrevem o mesmo instante."""
     if hoje is None:
         from datetime import date
         hoje = date.today().isoformat()
     novos = 0
     problemas: list[str] = []
     vistos = set()
+    gravados = 0
+
+    def _gravar() -> None:
+        nonlocal gravados
+        if ao_gravar is not None and novos - gravados >= a_cada:
+            ao_gravar(cache)
+            gravados = novos
+
     for acesso in acessos:
         acesso = (acesso or "").strip()
         if not acesso or acesso in vistos or acesso in cache:
@@ -148,4 +174,5 @@ def completar(cache: dict, acessos, *,
         cache[acesso] = {"pdb": ids, "release": release,
                          "consultado_em": hoje}
         novos += 1
+        _gravar()
     return novos, problemas

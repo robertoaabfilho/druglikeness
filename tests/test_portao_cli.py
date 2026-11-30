@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from mods import aplicar_portao
-from mods.portao import admet, bula, esquema
+from mods.portao import admet, esquema
 
 AMITRIPTILINA = "CN(C)CCC=C1c2ccccc2CCc2ccccc21"   # PAINS: styrene_A(13)
 ASPIRINA = "CC(=O)Oc1ccccc1C(=O)O"                 # BRENK: phenol_ester

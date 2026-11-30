@@ -188,23 +188,12 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         ligantes, p_lig = ler_ligantes(args.ligantes, args.limite)
-        # O UniProt e a identidade do alvo (ver `entrada._identidade`). Ele
-        # exige rede, logo so e resolvido quando a execucao tem rede: com
-        # `--sem-rede` a identidade cai para o ID do ChEMBL, que e o que
-        # funcionava antes desta coluna existir. O cache e o mesmo da etapa,
-        # e `dados_do_alvo` pede a MESMA url, logo nao ha requisicao extra.
-        if args.sem_rede:
-            alvos, p_alvo = ler_alvos(args.alvos)
-        else:
-            def _uniprot_do_alvo(alvo):
-                ident = (alvo.get("alvo_chembl_id") or "").strip()
-                if not ident:
-                    return None     # alvo dado por nome: sem ID nao ha o que pedir
-                return chembl_mod.dados_do_alvo(
-                    ident, obter_json=cache.obter_json).get("uniprot") or None
-
-            alvos, p_alvo = ler_alvos(args.alvos,
-                                      resolver_uniprot=_uniprot_do_alvo)
+        # A entrada e lida OFFLINE, sempre: entrada vazia, coluna faltando e
+        # organismo ausente tem de virar erro sem gastar requisicao, e o cache
+        # de rede nem esta aberto neste ponto. O UniProt -- que e a identidade
+        # do alvo, ver `entrada._identidade` -- exige rede e e anotado mais
+        # abaixo, por `reidentificar_alvos`, com o cache em maos.
+        alvos, p_alvo = ler_alvos(args.alvos)
         sintomas = ler_sintomas(args.sintomas)
     except (OSError, UnicodeDecodeError) as e:
         print(f"[erro] nao foi possivel ler a entrada: {e}", file=sys.stderr)

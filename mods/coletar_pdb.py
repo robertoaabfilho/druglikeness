@@ -79,7 +79,14 @@ def main(argv=None, *, obter=None) -> int:
 
     no_cache = len(cache)
     kwargs = {"obter": obter} if obter is not None else {}
-    novos, problemas = pdb.completar(cache, acessos, **kwargs)
+    # Grava antes do fim: a coleta passa de centenas de alvos e leva minutos de
+    # rede. Interromper no meio tem de deixar no disco o que ja foi
+    # consultado, porque `completar` pula o que esta no cache e a execucao
+    # seguinte retoma de onde parou. A escrita e atomica, logo uma interrupcao
+    # no meio dela nao destroi o arquivo anterior.
+    novos, problemas = pdb.completar(
+        cache, acessos,
+        ao_gravar=lambda c: pdb.escrever_cache(args.cache, c), **kwargs)
 
     try:
         pdb.escrever_cache(args.cache, cache)

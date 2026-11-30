@@ -165,8 +165,8 @@ def _precheca(escolhidas: list[dict], cfg: dict) -> list[str]:
             if not (caminhos.RAIZ / valor).exists():
                 dica = ""
                 if chave in ("alvos", "sintomas"):
-                    dica = (f" -- este arquivo e SEU: escreva-o, ou copie um "
-                            f"de exemplos/ para comecar")
+                    dica = (" -- este arquivo e SEU: escreva-o, ou copie um "
+                            "de exemplos/ para comecar")
                 elif chave == "ligantes":
                     dica = (" -- traga a lista com "
                             "`python mods/instantaneo.py --ligantes-origem ...`")

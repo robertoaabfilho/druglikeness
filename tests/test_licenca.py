@@ -55,7 +55,6 @@ def test_opcionais_lista_so_o_que_a_arvore_realmente_usa():
 
 def test_nenhuma_opcional_listada_fica_sem_consumidor():
     """A guarda geral: cada pacote opcional tem de aparecer em algum .py."""
-    import pathlib as _p
     _, nomes = _requisitos("requirements-opcionais.txt")
     fontes = " ".join(
         c.read_text(encoding="utf-8")
