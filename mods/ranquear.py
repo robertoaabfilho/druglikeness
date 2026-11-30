@@ -1030,6 +1030,13 @@ def main(argv=None) -> int:
                     "medida_pchembl_origem":
                         resultado["medida_pchembl_origem"],
                     "medida_agregacao": resultado["medida_agregacao"],
+                    "medida_pchembl_min":
+                        _texto(resultado["medida_pchembl_min"]),
+                    "medida_pchembl_q1": _texto(resultado["medida_pchembl_q1"]),
+                    "medida_pchembl_q3": _texto(resultado["medida_pchembl_q3"]),
+                    "medida_pchembl_max":
+                        _texto(resultado["medida_pchembl_max"]),
+                    "medida_n_comparaveis": resultado["medida_n_comparaveis"],
                     "medida_relacao": resultado["medida_relacao"],
                     "medida_relatada": resultado["medida_relatada"],
                     "medida_n_ensaios": resultado["medida_n_ensaios"],

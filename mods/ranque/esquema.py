@@ -16,6 +16,8 @@ COLUNAS_RANKING = [
     "alvo_medido", "alvo_medido_uniprot", "alvo_medido_procedencia",
     "alvo_medido_escore_associacao", "alvo_medido_sintoma",
     "pchembl", "medida_pchembl_origem", "medida_agregacao",
+    "medida_pchembl_min", "medida_pchembl_q1", "medida_pchembl_q3",
+    "medida_pchembl_max", "medida_n_comparaveis",
     "medida_relacao", "medida_relatada", "medida_n_ensaios",
     "medida_documento", "medida_ano",
     "alvo_previsto", "alvo_previsto_uniprot", "alvo_previsto_procedencia",
@@ -121,6 +123,28 @@ COLUNAS_RANKING = [
 # nenhuma, e o bloco `medida_*` cita o ensaio de pchembl mais PROXIMO dele --
 # e e por isso que esta coluna existe, para o leitor saber que o numero e
 # agregado e nao a citacao exata.
+#
+# `medida_pchembl_min/q1/q3/max` e `medida_n_comparaveis` sao a DISPERSAO dos
+# ensaios do alvo que decidiu a faixa: o que a agregacao esconde.
+#
+# MEDIDO no painel de 126 antibioticos do Orange Book contra Campylobacter
+# jejuni: a eritromicina saiu com pchembl 4,36 -- mediana de MIC = 32 ug/mL,
+# faixa resistente -- sobre 106 ensaios de min 0,06 / Q1 8 / mediana 32 / Q3 64
+# / max 1024 ug/mL, com so 15 dos 106 em <= 0,5. O acervo do ChEMBL para aquele
+# alvo e de VIGILANCIA DE RESISTENCIA, nao de isolados selvagens: a mediana
+# mede a populacao resistente, nao a atividade do farmaco. Com `max` ela
+# publicaria 7,2 e subiria de 5o para 2o lugar.
+#
+# Nenhuma agregacao e certa sem saber o que o acervo amostrou, e o pipeline nao
+# sabe. `medida_pchembl_max` e, de proposito, o numero que a regra `max`
+# publicaria: as duas leituras ficam na MESMA linha e a escolha deixa de ser
+# invisivel. Em pchembl, onde MAIOR e mais potente -- o inverso da leitura em
+# ug/mL.
+#
+# `medida_n_comparaveis` e o denominador da dispersao, e NAO e
+# `medida_n_ensaios`: aquele conta toda linha medida do alvo, inclusive a sem
+# pchembl comparavel (ela foi um ensaio). Sem este, os quartis ficam sem
+# ancoragem.
 #
 # `medida_ano` sai separado de `medida_documento` para poder ser lido como
 # numero sem partir texto, e nenhum dos dois entra no valor: um ensaio de 2021

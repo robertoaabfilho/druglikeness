@@ -119,7 +119,7 @@ git clone https://github.com/robertoaabfilho/druglikeness.git
 cd druglikeness
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                                  # 1.178 testes, nenhum usa rede
+python -m pytest -q                                  # 1.185 testes, nenhum usa rede
 ```
 
 Depois:
@@ -659,6 +659,37 @@ nenhuma linha; aí o bloco `medida_*` cita o ensaio de `pchembl` mais próximo
 dele, e é por isso que `medida_agregacao` existe — para o leitor saber que o
 número é agregado e não a citação exata.
 
+**A dispersão sai publicada, porque a escolha de agregação não pode ser
+invisível.** `medida_pchembl_min/q1/q3/max` e `medida_n_comparaveis` descrevem
+os ensaios do alvo que decidiu a faixa, em `pchembl` — onde **maior é mais
+potente**, o inverso da leitura em µg/mL. `medida_pchembl_max` é, de propósito,
+exatamente o número que a regra `max` publicaria: as duas leituras ficam na
+mesma linha.
+
+O caso que motivou isso está medido. No painel de 126 antibióticos do Orange
+Book contra *Campylobacter jejuni*, a eritromicina saiu com `pchembl 4,36` —
+mediana de `MIC = 32 µg/mL`, **faixa resistente** — sobre 106 ensaios assim
+distribuídos:
+
+```
+min 0,06   Q1 8   mediana 32   Q3 64   max 1024 µg/mL
+≤ 0,5 µg/mL: 15 de 106
+```
+
+O acervo do ChEMBL para aquele alvo é de **vigilância de resistência**, não de
+isolados selvagens: a mediana mede a população resistente, não a atividade
+intrínseca do fármaco. Com `max`, a eritromicina publicaria `7,2` e subiria de
+5º para 2º — a leitura clínica esperada.
+
+**Nenhuma das duas agregações é certa sem saber o que o acervo amostrou, e o
+pipeline não sabe** — o ChEMBL não traz essa coluna. O que ele faz é publicar
+as duas e a faixa entre elas.
+
+`medida_n_comparaveis` é o denominador da dispersão, e **não** é
+`medida_n_ensaios`: aquele conta toda linha medida do alvo, inclusive a sem
+`pchembl` comparável, porque ela foi um ensaio. Sem este, os quartis ficam sem
+ancoragem.
+
 O antialvo não é declarado, é **deduzido**, e tem **duas partes desligáveis
 em separado**:
 
@@ -926,7 +957,7 @@ bibliografia. `veredito_motivo` diz a razão literal.
 
 ---
 
-## As 46 colunas de `lista.tsv` e `ranking.tsv`
+## As 51 colunas de `lista.tsv` e `ranking.tsv`
 
 As duas tabelas têm **o mesmo cabeçalho**, porque é a mesma linha.
 
@@ -939,6 +970,7 @@ As duas tabelas têm **o mesmo cabeçalho**, porque é a mesma linha.
 | autorização | `veredito`, `veredito_motivo` | o que a linha autoriza |
 | canal medido | `alvo_medido`, `alvo_medido_uniprot`, `alvo_medido_procedencia`, `alvo_medido_escore_associacao`, `alvo_medido_sintoma` | o alvo da medida, com seu escore de doença |
 | a medida | `pchembl`, `medida_pchembl_origem`, `medida_agregacao`, `medida_relacao`, `medida_relatada`, `medida_n_ensaios`, `medida_documento`, `medida_ano`, `medida_sem_pchembl` | o que a medida afirma |
+| a dispersão | `medida_pchembl_min`, `medida_pchembl_q1`, `medida_pchembl_q3`, `medida_pchembl_max`, `medida_n_comparaveis` | o que a agregação esconde |
 | canal previsto | `alvo_previsto`, `alvo_previsto_uniprot`, `alvo_previsto_procedencia`, `alvo_previsto_escore_associacao`, `alvo_previsto_sintoma` | o alvo da previsão, que pode ser outro |
 | a previsão | `p_afirmativo`, `valor_previsto`, `p_negativo`, `alvo_negativo` | `p` cru, `p × (1 − p_negativo)`, e o antialvo deduzido |
 | por que esta previsão | `sim_top5`, `similar_mais_proximo`, `similar_sim`, `similar_pchembl`, `zona_dominio`, `previsto_auroc_da_zona` | a leitura de similaridade e a confiabilidade medida |
@@ -1135,7 +1167,7 @@ há processo filho nenhum e a questão não existe.
 ## Testes
 
 ```bash
-python -m pytest -q      # 1.178 testes
+python -m pytest -q      # 1.185 testes
 ```
 
 Nenhum usa rede — a fixture `sem_rede` bloqueia socket de internet e falha o

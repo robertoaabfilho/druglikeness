@@ -44,6 +44,7 @@ o composto cai para a faixa prevista se nao houver outra medida comparavel, e
 """
 
 import math
+import statistics
 
 from mods.evidencias.entrada import ORIGENS_DE_ENRIQUECIMENTO
 from mods.evidencias.esquema import TIPO_MEDIDO, TIPO_PREDITO
@@ -217,8 +218,45 @@ def _mediana(valores: list[float]) -> float:
     return round((ordenados[meio - 1] + ordenados[meio]) / 2.0, 2)
 
 
-def agregar_medidas(linhas) -> tuple[float | None, dict | None, str]:
-    """(valor, linha representativa, regra) do melhor ALVO destas linhas.
+def dispersao(valores: list[float]) -> dict:
+    """min, Q1, Q3, max e a contagem dos valores comparaveis de UM alvo.
+
+    O que a agregacao esconde. MEDIDO no painel de 126 antibioticos do Orange
+    Book contra Campylobacter jejuni: a eritromicina saiu com `pchembl 4,36`
+    -- mediana de `MIC = 32 ug/mL`, faixa resistente -- sobre 106 ensaios cuja
+    distribuicao e min 0,06 / Q1 8 / mediana 32 / Q3 64 / max 1024 ug/mL, e so
+    15 dos 106 estao em <= 0,5. O acervo do ChEMBL para aquele alvo e de
+    VIGILANCIA DE RESISTENCIA, nao de isolados selvagens: a mediana mede a
+    populacao resistente, nao a atividade intrinseca do farmaco.
+
+    Nenhuma agregacao e certa sem saber o que o acervo amostrou, e o pipeline
+    NAO sabe -- o ChEMBL nao traz essa coluna. O que ele pode fazer e publicar
+    a dispersao. `max` aqui e, de proposito, exatamente o numero que a regra
+    `max` publicaria: as duas leituras ficam na MESMA linha, e a escolha de
+    agregacao deixa de ser invisivel.
+
+    Em pchembl, onde MAIOR e mais potente -- logo `max` e o ensaio mais
+    favoravel e `min` o menos, o inverso da leitura em ug/mL.
+
+    Com UM valor os quatro coincidem, e isso nao e caso especial escondido:
+    celula vazia sugeriria que a dispersao nao foi calculada.
+
+    Quartis por `statistics.quantiles(..., method="inclusive")`: o conjunto e
+    o acervo INTEIRO daquele alvo, nao uma amostra dele.
+    """
+    if not valores:
+        return {}
+    ordenados = sorted(valores)
+    if len(ordenados) == 1:
+        q1 = q3 = ordenados[0]
+    else:
+        q1, _, q3 = statistics.quantiles(ordenados, n=4, method="inclusive")
+    return {"min": ordenados[0], "q1": round(q1, 2), "q3": round(q3, 2),
+            "max": ordenados[-1], "n": len(ordenados)}
+
+
+def agregar_medidas(linhas) -> tuple:
+    """(valor, linha representativa, regra, valores do alvo) do melhor ALVO.
 
     A agregacao e POR ALVO, e so depois se escolhe entre alvos. Um maximo
     global sobre a faixa misturava alvos, e a mediana de um conjunto que
@@ -237,7 +275,7 @@ def agregar_medidas(linhas) -> tuple[float | None, dict | None, str]:
             continue
         por_alvo.setdefault(_identidade_do_alvo(linha), []).append((valor, linha))
 
-    melhor = (None, None, AGREGACAO_MAXIMA)
+    melhor = (None, None, AGREGACAO_MAXIMA, [])
     for pares in por_alvo.values():
         regra = agregacao_do_alvo(pares[0][1].get("tipo_alvo"))
         valores = [v for v, _ in pares]
@@ -248,7 +286,7 @@ def agregar_medidas(linhas) -> tuple[float | None, dict | None, str]:
         # citado.
         representativa = min(pares, key=lambda p: (abs(p[0] - valor), -p[0]))[1]
         if melhor[0] is None or valor > melhor[0]:
-            melhor = (valor, representativa, regra)
+            melhor = (valor, representativa, regra, valores)
     return melhor
 
 
@@ -420,6 +458,9 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
                  "medida_relacao": "", "medida_relatada": "",
                  "medida_documento": "", "medida_ano": "",
                  "medida_pchembl_origem": "", "medida_agregacao": "",
+                 "medida_pchembl_min": "", "medida_pchembl_q1": "",
+                 "medida_pchembl_q3": "", "medida_pchembl_max": "",
+                 "medida_n_comparaveis": "",
                  # Vazio e nao 0: a contagem so existe se houver medida, e um
                  # zero numa coluna de contagem convida a somar.
                  "medida_n_ensaios": "",
@@ -432,11 +473,15 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
 
     faixa_medida = pchembl = None
     for faixa in ("1a", "1b"):
-        pchembl, linha, regra = agregar_medidas(por_faixa[faixa])
+        pchembl, linha, regra, valores = agregar_medidas(por_faixa[faixa])
         if pchembl is not None:
             faixa_medida = faixa
+            d = dispersao(valores)
             resultado.update(
                 pchembl=pchembl, medida_agregacao=regra,
+                medida_pchembl_min=d["min"], medida_pchembl_q1=d["q1"],
+                medida_pchembl_q3=d["q3"], medida_pchembl_max=d["max"],
+                medida_n_comparaveis=d["n"],
                 alvo_medido=_nome_do_alvo(linha),
                 alvo_medido_uniprot=(linha.get("alvo_uniprot") or "").strip(),
                 alvo_medido_procedencia=procedencia_do_alvo(
