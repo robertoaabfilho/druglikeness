@@ -211,3 +211,34 @@ def test_gravar_nao_escreve_ascii_escapado(tmp_path):
     config.gravar({"etapa1": {"corte": 0.2}}, caminho)
     bruto = open(caminho, encoding="utf-8").read()
     assert "\\u" not in bruto
+
+
+def test_a_docstring_diz_o_numero_certo_de_flags():
+    """`config.py` cita quantas flags as tres CLIs somam, para justificar por
+    que existe um arquivo em vez de tres linhas de comando.
+
+    O numero derivou QUATRO vezes numa sessao -- 46, 50, 51, 53 -- e as quatro
+    eu corrigi a mao depois de notar. Contar aqui e o que impede a quinta: o
+    valor sai do `--help` real de cada etapa, nao de uma constante.
+    """
+    import contextlib
+    import io
+    import re
+
+    from mods import aplicar_portao, coletar_evidencias, config, ranquear
+
+    def flags(mod) -> set:
+        analisar = getattr(mod, "_argumentos", None) or mod.analisar
+        buf = io.StringIO()
+        with contextlib.suppress(SystemExit), \
+                contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            analisar(["--help"])
+        return set(re.findall(r"(?<![\w-])--[a-z][a-z0-9-]*",
+                              buf.getvalue())) - {"--help"}
+
+    total = sum(len(flags(m)) for m in
+                (coletar_evidencias, aplicar_portao, ranquear))
+    assert total > 30, total
+    assert f"{total} flags somadas" in config.__doc__, (
+        f"as CLIs somam {total} flags e a docstring de config.py nao diz "
+        f"'{total} flags somadas'")

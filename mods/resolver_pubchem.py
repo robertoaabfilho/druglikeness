@@ -78,6 +78,14 @@ CABECALHO = ["nome", "smiles", "inchikey", "pubchem_cid",
 # propriedades), entao 0,4 s entre nomes fica dentro com folga.
 ESPERA = 0.4
 
+# A cada quantos nomes NOVOS o cache e gravado.
+#
+# A mesma licao de `pdb.completar` e de `coletar_chembl`: gravar so no fim faz
+# uma interrupcao custar toda a rede ja gasta. Com 130 nomes sao dois minutos;
+# com a base inteira, horas. O DESTINO continua intocado numa interrupcao --
+# quem guarda o progresso e o cache, que existe exatamente para isso.
+A_CADA = 25
+
 
 def escolher_smiles(propriedades: dict) -> str:
     """O SMILES preferido entre as formas que o PubChem devolve, ou "".
@@ -167,7 +175,7 @@ def _caminho_do_manifesto(saida) -> Path:
     return Path(saida).with_suffix(".manifesto.json")
 
 
-def main(argv=None, *, resolver=None) -> int:
+def main(argv=None, *, resolver=None, a_cada: int = A_CADA) -> int:
     args = analisar(argv)
     resolver = resolver or _obter_requests
     try:
@@ -211,6 +219,9 @@ def main(argv=None, *, resolver=None) -> int:
                         "fonte_smiles": "PubChem" if smiles else "",
                     }
                     cache[nome] = linha
+                    novos += 1
+                    if novos % a_cada == 0:
+                        _gravar_cache(args.cache, cache)
                     if resolver is _obter_requests:
                         time.sleep(ESPERA)
                 if not (linha.get("smiles") or "").strip():
@@ -247,7 +258,9 @@ def main(argv=None, *, resolver=None) -> int:
             Path(tmp_manifesto).unlink(missing_ok=True)
     finally:
         Path(tmp).unlink(missing_ok=True)
-    _gravar_cache(args.cache, cache)
+        # No `finally`: interrupcao ou falha nao pode custar a rede ja gasta.
+        # O destino segue intocado -- quem guarda o progresso e o cache.
+        _gravar_cache(args.cache, cache)
 
     print(f"{len(nomes) - len(nao_resolvidos)} de {len(nomes)} nome(s) "
           f"resolvido(s) em {args.saida}; manifesto em "

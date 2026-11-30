@@ -213,3 +213,56 @@ def test_a_saida_e_lida_pela_etapa_1(tmp_path):
     assert not [p for p in problemas if p.gravidade == "erro"]
     assert len(ligantes) == 1
     assert ligantes[0]["inchikey_parental"] == "JGSARLDLIJGVTE-MBNYWOFBSA-N"
+
+
+def test_o_cache_sobrevive_a_interrupcao(tmp_path):
+    """A mesma classe de defeito do `coletar_chembl`: o cache era gravado so
+    no FIM, entao uma interrupcao perdia toda a rede ja gasta. Com 130 nomes
+    sao dois minutos; com a base inteira, horas.
+
+    O DESTINO continua intocado numa interrupcao -- quem guarda o progresso e
+    o cache, que existe exatamente para isso."""
+    saida = tmp_path / "l.tsv"
+    cache = tmp_path / "cache.tsv"
+    vistos = []
+
+    def obter(nome):
+        vistos.append(nome)
+        if len(vistos) > 1:
+            raise KeyboardInterrupt
+        return [5904], PROPS_PENICILINA
+
+    with pytest.raises(KeyboardInterrupt):
+        main(["--nomes", _nomes(tmp_path, "Penicillin G", "Outro"),
+              "--saida", str(saida), "--cache", str(cache)], resolver=obter,
+             a_cada=1)
+    assert not saida.exists()
+    assert cache.exists(), "o cache nao guardou o que a rede custou"
+    assert "Penicillin G" in cache.read_text(encoding="utf-8")
+
+
+def test_depois_da_interrupcao_a_retomada_nao_repete_a_rede(tmp_path):
+    saida = tmp_path / "l.tsv"
+    cache = tmp_path / "cache.tsv"
+    chamadas = []
+
+    def obter(nome):
+        chamadas.append(nome)
+        if nome == "Outro":
+            raise KeyboardInterrupt
+        return [5904], PROPS_PENICILINA
+
+    with pytest.raises(KeyboardInterrupt):
+        main(["--nomes", _nomes(tmp_path, "Penicillin G", "Outro"),
+              "--saida", str(saida), "--cache", str(cache)], resolver=obter,
+             a_cada=1)
+    chamadas.clear()
+
+    def obter2(nome):
+        chamadas.append(nome)
+        return [1], {"CID": 1, "SMILES": "CCO", "InChIKey": "B" * 27,
+                     "Title": "Outro"}
+
+    main(["--nomes", _nomes(tmp_path, "Penicillin G", "Outro"),
+          "--saida", str(saida), "--cache", str(cache)], resolver=obter2)
+    assert chamadas == ["Outro"], chamadas

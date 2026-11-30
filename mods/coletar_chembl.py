@@ -75,6 +75,26 @@ CABECALHO = [
 # Quantas atividades por requisicao. 1.000 e o teto da API do ChEMBL.
 PAGINA = 1000
 
+# A cada quantos COMPOSTOS o arquivo de retomada e gravado.
+#
+# A mesma licao de `pdb.completar`: acumular tudo e gravar so no fim faz uma
+# interrupcao custar toda a rede ja gasta. MEDIDO: a coleta dos 126
+# antibioticos do Orange Book levou ~8 minutos e 218.069 linhas, e com os
+# 107.123 ligantes da base real seriam horas.
+#
+# O progresso vai para `<saida>.parcial`, e NAO para o destino. Tres garantias
+# tem de valer juntas, e publicar o parcial no destino quebrava a segunda:
+#
+#   1. o destino nunca fica meio escrito  -> temporario e troca, como antes;
+#   2. o destino ANTERIOR nunca e trocado por um parcial -> uma coleta completa
+#      que estivesse ali seria destruida por uma execucao interrompida;
+#   3. a rede ja gasta nunca se perde     -> o `.parcial` guarda.
+#
+# `.parcial` e a mesma convencao que `empacotar.py` ja usa, e e arquivo de
+# RETOMADA, nao saida: ele nao tem manifesto (nao e tabela citavel) e e
+# removido quando a coleta termina.
+A_CADA = 25
+
 
 def _texto(valor) -> str:
     return "" if valor is None else str(valor).strip()
@@ -167,6 +187,14 @@ def analisar(argv=None):
                          "ao lado, com `.manifesto.json` no lugar da extensao")
     ap.add_argument("--limite", type=int, metavar="N",
                     help="usar so os N primeiros ligantes")
+    ap.add_argument("--retomar", action="store_true",
+                    help="nao consulta o composto que ja esta na saida. E o "
+                         "caso normal depois de uma interrupcao: a saida e "
+                         "publicada a cada lote, e o que ja custou rede nao "
+                         "volta a rede. Sem a flag a saida e REFEITA -- uma "
+                         "coleta nova sobre a mesma lista tem de poder "
+                         "substituir a antiga, senao um acervo velho "
+                         "contamina o novo em silencio")
     return ap.parse_args(argv)
 
 
@@ -174,7 +202,34 @@ def _caminho_do_manifesto(saida) -> Path:
     return Path(saida).with_suffix(".manifesto.json")
 
 
-def main(argv=None, *, obter=None, versao_chembl=None) -> int:
+def caminho_parcial(saida) -> Path:
+    return Path(str(Path(saida).expanduser()) + ".parcial")
+
+
+def _ler_csv(caminho) -> list[dict]:
+    arquivo = Path(caminho).expanduser()
+    if not arquivo.is_file():
+        return []
+    with open(arquivo, encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def linhas_para_retomar(saida) -> list[dict]:
+    """As linhas ja coletadas: do `.parcial` quando ha, senao do destino.
+
+    O `.parcial` vem primeiro porque ele e mais novo por construcao -- ele so
+    existe quando uma coleta foi interrompida depois da ultima publicacao.
+    """
+    return _ler_csv(caminho_parcial(saida)) or _ler_csv(saida)
+
+
+def chaves_de(linhas) -> set:
+    return {(l.get("InChIKey") or "").strip().upper() for l in linhas
+            if (l.get("InChIKey") or "").strip()}
+
+
+def main(argv=None, *, obter=None, versao_chembl=None,
+         a_cada: int = A_CADA) -> int:
     args = analisar(argv)
     obter = obter or _obter_requests
     try:
@@ -205,61 +260,101 @@ def main(argv=None, *, obter=None, versao_chembl=None) -> int:
 
     problemas: list[str] = []
     n_linhas = 0
-    # Temporario e troca, como o resto do pipeline: uma interrupcao no meio nao
-    # pode deixar um CSV truncado no lugar do destino.
+    # `--retomar` le a propria saida: ela e o registro do que ja foi coletado,
+    # e nao ha segundo arquivo de estado para divergir dela.
+    coletadas = linhas_para_retomar(args.saida) if args.retomar else []
+    ja_feitas = chaves_de(coletadas)
+    n_linhas = len(coletadas)
+    if ja_feitas:
+        print(f"[info] --retomar: {len(ja_feitas)} composto(s) ja coletado(s); "
+              "nao voltam a rede", file=sys.stderr)
+
+    def _escrever(destino, linhas) -> None:
+        tmp = atomico.temporario(destino)
+        try:
+            with open(tmp, "w", encoding="utf-8", newline="") as f:
+                escritor = csv.DictWriter(f, fieldnames=CABECALHO,
+                                          lineterminator="\n")
+                escritor.writeheader()
+                for linha in linhas:
+                    escritor.writerow({c: linha.get(c, "") for c in CABECALHO})
+            atomico.publicar(tmp, destino)
+        finally:
+            Path(tmp).unlink(missing_ok=True)
+
+    def gravar_retomada() -> None:
+        """So o `.parcial`: sem manifesto, porque nao e tabela citavel."""
+        _escrever(caminho_parcial(args.saida), coletadas)
+
+    try:
+        novos = 0
+        for i, ligante in enumerate(ligantes, 1):
+            nome = ligante.get("nome", "")
+            chave = ((ligante.get("inchikey") or "").strip().upper()
+                     or (ligante.get("inchikey_parental") or "").strip().upper())
+            if chave and chave in ja_feitas:
+                continue
+            try:
+                atividades, correspondencia = obter(
+                    (ligante.get("inchikey") or "").strip(),
+                    (ligante.get("inchikey_parental") or "").strip())
+            except Exception as e:                  # noqa: BLE001
+                if not erro_de_item(e) and not isinstance(e, OSError):
+                    raise
+                # Falha de item: uma lista de 107 mil compostos nao pode
+                # perder tudo por uma requisicao.
+                problemas.append(f"{nome}: {type(e).__name__}: {e}")
+                print(f"[aviso] {nome}: {e}", file=sys.stderr)
+                continue
+            coletadas.extend(linhas_do_composto(
+                ligante, atividades, correspondencia=correspondencia))
+            n_linhas = len(coletadas)
+            novos += 1
+            if novos % a_cada == 0:
+                gravar_retomada()
+            if i % 50 == 0:
+                print(f"[info] {i}/{len(ligantes)} compostos, "
+                      f"{n_linhas} linhas", file=sys.stderr)
+    except BaseException:
+        # Interrupcao ou falha: guarda o que a rede JA custou e deixa a
+        # excecao subir. O DESTINO nao e tocado.
+        gravar_retomada()
+        raise
+
+    # Fim: saida e manifesto em temporarios, trocados juntos -- tabela sem
+    # manifesto nao e citavel.
     tmp = atomico.temporario(args.saida)
+    tmp_manifesto = atomico.temporario(_caminho_do_manifesto(args.saida))
+    parcial = bool(problemas)
     try:
         with open(tmp, "w", encoding="utf-8", newline="") as f:
             escritor = csv.DictWriter(f, fieldnames=CABECALHO,
                                       lineterminator="\n")
             escritor.writeheader()
-            for i, ligante in enumerate(ligantes, 1):
-                nome = ligante.get("nome", "")
-                try:
-                    atividades, correspondencia = obter(
-                        (ligante.get("inchikey") or "").strip(),
-                        (ligante.get("inchikey_parental") or "").strip())
-                except Exception as e:                  # noqa: BLE001
-                    if not erro_de_item(e) and not isinstance(e, OSError):
-                        raise
-                    # Falha de item: uma lista de 107 mil compostos nao pode
-                    # perder tudo por uma requisicao.
-                    problemas.append(f"{nome}: {type(e).__name__}: {e}")
-                    print(f"[aviso] {nome}: {e}", file=sys.stderr)
-                    continue
-                for linha in linhas_do_composto(
-                        ligante, atividades,
-                        correspondencia=correspondencia):
-                    escritor.writerow(linha)
-                    n_linhas += 1
-                if i % 50 == 0:
-                    print(f"[info] {i}/{len(ligantes)} compostos, "
-                          f"{n_linhas} linhas", file=sys.stderr)
-        # O manifesto vai PRIMEIRO para um temporario e os dois sao trocados
-        # juntos: tabela sem manifesto nao e citavel.
-        tmp_manifesto = atomico.temporario(_caminho_do_manifesto(args.saida))
-        parcial = bool(problemas)
-        try:
-            Path(tmp_manifesto).write_text(texto_do_manifesto(
-                parametros={"ligantes": args.ligantes,
-                            "ligantes_md5": md5_ou_none(args.ligantes),
-                            "limite": args.limite,
-                            "por": "composto",
-                            "execucao_parcial": parcial},
-                versoes={"chembl": versao_chembl},
-                contagens={"compostos_consultados": len(ligantes),
-                           "linhas": n_linhas,
-                           "problemas": len(problemas),
-                           "detalhe_problemas": problemas}),
-                encoding="utf-8")
-            atomico.conferir_publicavel([args.saida,
-                                         str(_caminho_do_manifesto(args.saida))])
-            atomico.publicar(tmp, args.saida)
-            atomico.publicar(tmp_manifesto, _caminho_do_manifesto(args.saida))
-        finally:
-            Path(tmp_manifesto).unlink(missing_ok=True)
+            for linha in coletadas:
+                escritor.writerow({c: linha.get(c, "") for c in CABECALHO})
+        Path(tmp_manifesto).write_text(texto_do_manifesto(
+            parametros={"ligantes": args.ligantes,
+                        "ligantes_md5": md5_ou_none(args.ligantes),
+                        "limite": args.limite,
+                        "retomar": bool(args.retomar),
+                        "por": "composto",
+                        "execucao_parcial": parcial},
+            versoes={"chembl": versao_chembl},
+            contagens={"compostos_consultados": len(ligantes),
+                       "linhas": len(coletadas),
+                       "problemas": len(problemas),
+                       "detalhe_problemas": problemas}), encoding="utf-8")
+        atomico.conferir_publicavel(
+            [args.saida, str(_caminho_do_manifesto(args.saida))])
+        atomico.publicar(tmp, args.saida)
+        atomico.publicar(tmp_manifesto, _caminho_do_manifesto(args.saida))
     finally:
         Path(tmp).unlink(missing_ok=True)
+        Path(tmp_manifesto).unlink(missing_ok=True)
+    # O `.parcial` e de retomada: deixa-lo para tras faria a proxima execucao
+    # com --retomar pular compostos por causa de uma coleta ja concluida.
+    caminho_parcial(args.saida).unlink(missing_ok=True)
 
     print(f"{n_linhas} linha(s) de {len(ligantes)} composto(s) em "
           f"{args.saida}; manifesto em {_caminho_do_manifesto(args.saida)}")

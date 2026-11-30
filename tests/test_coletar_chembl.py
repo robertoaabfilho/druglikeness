@@ -208,3 +208,112 @@ def test_o_csv_gerado_e_lido_por_medido_py(tmp_path):
     emitidas = list(linhas_medidas(str(saida), ligs, alvos))
     assert emitidas, "o CSV do coletor nao produziu evidencia na etapa 1"
     assert all(e["tipo_evidencia"] == "medido" for e in emitidas)
+
+
+# ===========================================================================
+# Interrupcao nao pode custar a rede ja gasta
+# ===========================================================================
+# Defeito da MESMA CLASSE que `pdb.completar` tinha e que foi consertada nesta
+# arvore: acumular tudo e gravar so no fim. MEDIDO: a coleta dos 126
+# antibioticos do Orange Book levou ~8 minutos e 218.069 linhas; uma
+# interrupcao perdia as duas coisas, e com os 107.123 ligantes da base real
+# seriam horas.
+#
+# O destino continua sendo publicado de forma ATOMICA -- ele nunca fica meio
+# escrito. O que muda e que ele e publicado A CADA LOTE, com o manifesto ao
+# lado marcando `execucao_parcial`, e `--retomar` le o que ja esta la.
+def test_a_coleta_interrompida_deixa_no_disco_o_que_a_rede_ja_custou(tmp_path):
+    """O progresso vai para `<saida>.parcial`, e NAO para o destino.
+
+    As duas garantias tem de valer juntas, e elas se contradiziam na minha
+    primeira tentativa: publicar o parcial no destino salvava a rede e
+    DESTRUIA uma coleta completa anterior que estivesse ali. O arquivo
+    separado -- a mesma convencao `.parcial` que `empacotar.py` ja usa --
+    atende as tres: o destino nunca fica meio escrito, o destino anterior
+    nunca e trocado por um parcial, e a rede nunca se perde.
+    """
+    saida = tmp_path / "e.csv"
+    vistos = []
+
+    def obter(inchikey, parental):
+        vistos.append(inchikey or parental)
+        if len(vistos) > 1:
+            raise KeyboardInterrupt
+        return [_resposta()], "exata"
+
+    with pytest.raises(KeyboardInterrupt):
+        main(["--ligantes", "tests/dados/ligantes_minimo.tsv",
+              "--saida", str(saida)], obter=obter, versao_chembl="ChEMBL_35",
+             a_cada=1)
+    assert not saida.exists(), "o destino foi escrito por uma coleta parcial"
+    parcial = tmp_path / "e.csv.parcial"
+    linhas = parcial.read_text(encoding="utf-8").splitlines()
+    assert len(linhas) > 1, "o parcial nao guardou o que a rede custou"
+
+
+def test_o_parcial_nao_substitui_uma_coleta_completa_anterior(tmp_path):
+    """A garantia que a primeira tentativa quebrou."""
+    saida = tmp_path / "e.csv"
+    saida.write_text("COLETA,COMPLETA,ANTERIOR\n", encoding="utf-8")
+
+    def obter(inchikey, parental):
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        main(["--ligantes", "tests/dados/ligantes_minimo.tsv",
+              "--saida", str(saida)], obter=obter, versao_chembl="ChEMBL_35",
+             a_cada=1)
+    assert saida.read_text(encoding="utf-8") == "COLETA,COMPLETA,ANTERIOR\n"
+
+
+def test_o_parcial_e_removido_quando_a_coleta_termina(tmp_path):
+    """Ele e arquivo de RETOMADA, nao saida. Deixa-lo para tras faria a
+    proxima execucao com --retomar pular compostos por causa de uma coleta que
+    ja foi concluida e publicada."""
+    saida = tmp_path / "e.csv"
+    main(["--ligantes", "tests/dados/ligantes_minimo.tsv", "--saida",
+          str(saida)], obter=_coletor({}), versao_chembl="ChEMBL_35")
+    assert saida.exists()
+    assert not (tmp_path / "e.csv.parcial").exists()
+
+
+def test_retomar_nao_consulta_de_novo_quem_ja_esta_na_saida(tmp_path):
+    """Retomar e o caso NORMAL depois de uma interrupcao, e ele tem de ser
+    barato: o que ja esta na saida nao volta a rede."""
+    from mods.evidencias.entrada import ler_ligantes
+
+    ligs, _ = ler_ligantes("tests/dados/ligantes_minimo.tsv")
+    saida = tmp_path / "e.csv"
+    chamadas = []
+
+    def obter(inchikey, parental):
+        chamadas.append(inchikey or parental)
+        return [_resposta(molecule_chembl_id="CHEMBL1")], "exata"
+
+    main(["--ligantes", "tests/dados/ligantes_minimo.tsv", "--saida",
+          str(saida)], obter=obter, versao_chembl="ChEMBL_35")
+    primeira = list(chamadas)
+    assert len(primeira) == len(ligs)
+
+    chamadas.clear()
+    main(["--ligantes", "tests/dados/ligantes_minimo.tsv", "--saida",
+          str(saida), "--retomar"], obter=obter, versao_chembl="ChEMBL_35")
+    assert chamadas == [], "retomar consultou de novo quem ja estava na saida"
+    # E a saida nao encolheu.
+    assert len(saida.read_text(encoding="utf-8").splitlines()) == \
+        len(primeira) + 1
+
+
+def test_sem_retomar_a_saida_e_refeita(tmp_path):
+    """Sem a flag, a saida anterior nao e lida: uma coleta nova sobre a mesma
+    lista tem de poder substituir a antiga, senao um acervo velho contaminaria
+    o novo em silencio."""
+    saida = tmp_path / "e.csv"
+    saida.write_text("InChIKey,composto\nLIXO,LIXO\n", encoding="utf-8")
+
+    def obter(inchikey, parental):
+        return [], "exata"
+
+    main(["--ligantes", "tests/dados/ligantes_minimo.tsv", "--saida",
+          str(saida)], obter=obter, versao_chembl="ChEMBL_35")
+    assert "LIXO" not in saida.read_text(encoding="utf-8")

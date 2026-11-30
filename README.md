@@ -119,7 +119,7 @@ git clone https://github.com/robertoaabfilho/druglikeness.git
 cd druglikeness
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                                  # 1.190 testes, nenhum usa rede
+python -m pytest -q                                  # 1.198 testes, nenhum usa rede
 ```
 
 Depois:
@@ -310,6 +310,11 @@ que o nome diz.
 Sal e éster ficam como o PubChem os devolve; quem reduz à forma parental é
 `ler_ligantes`, pelo RDKit, e é ela que deduplica — as quatro formas de
 eritromicina do Orange Book colapsam em uma, com aviso nomeando as descartadas.
+
+Os dois **retomam**: uma interrupção não custa a rede já gasta. O resolvedor
+guarda o progresso no `--cache`; o coletor, em `<saida>.parcial`, e
+`--retomar` o lê. O destino nunca é tocado por uma execução incompleta — uma
+coleta completa anterior não é substituída por um parcial.
 
 O coletor de evidência consulta **por composto**, e a aritmética é o motivo:
 por alvo é 1 requisição por ~1.000 ensaios do alvo, barato com poucos alvos e
@@ -1178,7 +1183,7 @@ há processo filho nenhum e a questão não existe.
 ## Testes
 
 ```bash
-python -m pytest -q      # 1.190 testes
+python -m pytest -q      # 1.198 testes
 ```
 
 Nenhum usa rede — a fixture `sem_rede` bloqueia socket de internet e falha o

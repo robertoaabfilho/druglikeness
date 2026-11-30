@@ -894,8 +894,6 @@ def test_repeticao_de_execucao_com_rede_serve_do_cache_e_nao_busca(
         json.dumps({"openfda": "2026-11-25"}), encoding="utf-8")
 
     from mods.evidencias import cache as c
-    gravador = c.Cache(raiz / pasta, buscar=lambda url, corpo=None: respostas(
-        url, corpo))
 
     chamadas = {"n": 0}
 
@@ -1114,7 +1112,6 @@ def test_com_acervo_local_nao_se_consulta_a_versao_do_openfda_na_rede(
     (`openfda-massa 2026-11-25`, com espaco) nao serve para nome de pasta."""
     from mods import aplicar_portao
     vistos = {}
-    real = aplicar_portao._abrir_cache
 
     def espiao(args, destino, *, com_openfda, anterior):
         vistos["com_openfda"] = com_openfda
