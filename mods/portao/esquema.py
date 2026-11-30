@@ -49,8 +49,13 @@ COLUNAS_ALERTAS_BULA = [
 COLUNAS_ALVOS_EXTRA = [
     "expressao_maxima", "tecido_maximo", "expressao_nos_tecidos_pedidos",
     "tecidos_pedidos_casados", "unidade_expressao", "fonte_expressao",
-    "escore_rna_expression", "expressao_veredito", "expressao_observacao",
+    "expressao_veredito", "expressao_observacao",
 ]
+# Sem `escore_rna_expression`: ela e coluna da LISTA ENRIQUECIDA, escrita pela
+# etapa 1 (`COLUNAS_ENRIQUECIDOS`), e `colunas_alvos_anotados` soma as duas
+# listas. Repetida, o cabecalho publicado traria o mesmo nome duas vezes, e
+# quem lesse por nome -- `pandas` renomeia a segunda para
+# `escore_rna_expression.1` -- pegaria uma coluna que nao e a documentada.
 
 
 def colunas_alvos_anotados() -> list[str]:

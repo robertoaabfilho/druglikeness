@@ -70,3 +70,41 @@ def test_linha_malformada_levanta_valueerror_com_numero_da_linha(tmp_path):
         destino.write_text(cab + conteudo, encoding="utf-8")
         with pytest.raises(ValueError, match="linha 2"):
             list(ler_evidencias(destino))
+
+
+# ===========================================================================
+# Nenhum cabecalho publicado repete nome de coluna
+# ===========================================================================
+def test_nenhum_cabecalho_publicado_repete_nome_de_coluna():
+    """`alvos_anotados.tsv` saia com `escore_rna_expression` DUAS vezes: a
+    coluna vinha da lista enriquecida da etapa 1 (`COLUNAS_ENRIQUECIDOS`) e o
+    bloco de expressao a repetia (`COLUNAS_ALVOS_EXTRA`).
+
+    Nome repetido num cabecalho nao e cosmetico: `pandas.read_csv` renomeia a
+    segunda para `escore_rna_expression.1`, e quem seleciona por nome pega uma
+    coluna que nao e a documentada. A guarda vale para TODOS os cabecalhos
+    publicados, e nao so para o que estava errado -- um cabecalho e contrato, e
+    a soma de duas listas e exatamente onde a duplicata nasce."""
+    from mods.portao import decisao
+    from mods.portao import esquema as pesq
+    from mods.ranque import esquema as resq
+    from mods.evidencias.esquema import COLUNAS_EVIDENCIA
+
+    cabecalhos = {
+        "evidencias.tsv": list(COLUNAS_EVIDENCIA),
+        "propriedades.tsv": pesq.COLUNAS_PROPRIEDADES,
+        "alertas_bula.tsv": pesq.COLUNAS_ALERTAS_BULA,
+        "portao.tsv": pesq.colunas_portao(decisao.CRITERIOS),
+        "alvos_anotados.tsv": pesq.colunas_alvos_anotados(),
+        "ranking.tsv": resq.COLUNAS_RANKING,
+        "lista.tsv": resq.COLUNAS_LISTA,
+        "nao_ranqueados.tsv": resq.COLUNAS_NAO_RANQUEADOS,
+    }
+    repetidas = {}
+    for nome, colunas in cabecalhos.items():
+        vistas, duplas = set(), []
+        for c in colunas:
+            (duplas.append(c) if c in vistas else vistas.add(c))
+        if duplas:
+            repetidas[nome] = duplas
+    assert not repetidas, repetidas
