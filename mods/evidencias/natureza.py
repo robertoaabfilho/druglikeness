@@ -165,19 +165,46 @@ def escrever_cache(caminho, cache: dict) -> None:
     escrever_texto(caminho, texto_do_cache(cache))
 
 
+A_CADA = 25
+
+
 def completar(cache: dict, chaves, *,
               obter: Callable[[str], dict] = _obter_requests,
-              hoje: str | None = None) -> tuple[int, list[str]]:
+              hoje: str | None = None,
+              ao_gravar: Callable[[dict], None] | None = None,
+              a_cada: int = A_CADA) -> tuple[int, list[str]]:
     """Consulta so as chaves que FALTAM no cache; altera `cache` no lugar.
 
     Devolve (quantas entraram, problemas). Falha num composto nao derruba os
-    outros e nao entra no cache: ver o cabecalho do modulo."""
+    outros e nao entra no cache: ver o cabecalho do modulo.
+
+    `ao_gravar` e chamado a cada `a_cada` entradas novas, e uma vez no fim se
+    houver entrada ainda nao gravada. Sem isso a coleta inteira vive em
+    memoria e so vai a disco no fim, e um SIGTERM na consulta 243 de 244 joga
+    fora tudo o que a rede ja custou -- medido em 2026-11-29, foi o que
+    aconteceu. Com a gravacao periodica, reexecutar RETOMA, porque chave no
+    arquivo nao e reconsultada.
+
+    Falha da gravacao nao derruba a coleta: o cache em memoria vale mais do
+    que a gravacao parcial. Ela entra em `problemas` e a coleta segue."""
     if hoje is None:
         from datetime import date
         hoje = date.today().isoformat()
     novos = 0
+    gravados = 0
     problemas: list[str] = []
     vistos = set()
+
+    def _gravar():
+        nonlocal gravados
+        if ao_gravar is None or novos == gravados:
+            return
+        try:
+            ao_gravar(cache)
+        except Exception as erro:            # noqa: BLE001 -- registra e segue
+            problemas.append(f"gravacao parcial: {erro}")
+        gravados = novos
+
     for chave in chaves:
         chave = (chave or "").strip()
         if not chave or chave in vistos or chave in cache:
@@ -191,4 +218,7 @@ def completar(cache: dict, chaves, *,
         cache[chave] = {"natureza": rotulo, "chembl_id": id_chembl,
                         "consultado_em": hoje}
         novos += 1
+        if a_cada > 0 and novos % a_cada == 0:
+            _gravar()
+    _gravar()
     return novos, problemas

@@ -87,7 +87,14 @@ def main(argv=None, *, obter=None) -> int:
 
     no_cache = len(cache)
     kwargs = {"obter": obter} if obter is not None else {}
-    novos, problemas = natureza.completar(cache, chaves, **kwargs)
+    # Gravacao periodica, e nao so no fim: a coleta e de centenas de consultas
+    # contra servico que ja ficou horas em HTTP 500, e um SIGTERM na consulta
+    # 243 de 244 jogava fora tudo o que a rede custou. A escrita e atomica,
+    # logo morrer no meio de uma delas nao corrompe o arquivo -- e reexecutar
+    # RETOMA, porque chave no arquivo nao e reconsultada.
+    novos, problemas = natureza.completar(
+        cache, chaves,
+        ao_gravar=lambda c: natureza.escrever_cache(args.cache, c), **kwargs)
 
     por_token = collections.Counter(
         (e.get("natureza") or "") for e in cache.values())

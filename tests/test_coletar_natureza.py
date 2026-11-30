@@ -148,3 +148,41 @@ def test_o_manifesto_conta_por_token(tmp_path):
     assert manifesto["por_natureza"] == {natureza.FORA_DO_CHEMBL: 1,
                                          natureza.NAO_NATURAL: 1,
                                          natureza.NATURAL: 1}
+
+
+def test_o_cache_vai_a_disco_antes_do_fim_da_coleta(tmp_path):
+    """SIGTERM na consulta 243 de 244 nao pode jogar fora a coleta inteira --
+    medido em 2026-11-29, foi o que aconteceu. Na consulta 27 o arquivo ja tem
+    de existir com as 25 primeiras, pelo intervalo REAL do modulo."""
+    from mods.evidencias import natureza as mod_nat
+    chaves = [f"K{i:03d}" for i in range(30)]
+    lig = _ligantes(tmp_path, chaves)
+    cache = tmp_path / "natureza.tsv"
+    visto = {}
+
+    def obter(url):
+        chave = url.split("standard_inchi_key=")[1].split("&")[0]
+        if chave == "K026":
+            visto["no_disco"] = len(mod_nat.ler_cache(cache))
+        return {"molecules": [{"molecule_chembl_id": "CHEMBL1",
+                               "natural_product": 1}]}
+
+    assert coletar_natureza.main(
+        ["--entrada", lig, "--cache", str(cache)], obter=obter) == 0
+    assert visto["no_disco"] == mod_nat.A_CADA
+    assert len(mod_nat.ler_cache(cache)) == 30
+
+
+def test_reexecutar_retoma_de_onde_parou(tmp_path):
+    """E o que a gravacao periodica compra: chave no arquivo nao e
+    reconsultada, logo a segunda execucao paga so o que falta."""
+    from mods.evidencias import natureza as mod_nat
+    lig = _ligantes(tmp_path, ["AAA", "BBB"])
+    cache = tmp_path / "natureza.tsv"
+    mod_nat.escrever_cache(cache, {"AAA": {"natureza": mod_nat.NATURAL,
+                                           "chembl_id": "CHEMBL1",
+                                           "consultado_em": "2026-11-29"}})
+    pedidos = []
+    assert coletar_natureza.main(["--entrada", lig, "--cache", str(cache)],
+                                 obter=_obter({"BBB": 0}, pedidos)) == 0
+    assert pedidos == ["BBB"]

@@ -267,3 +267,62 @@ def test_a_consulta_pede_a_estrutura_para_poder_conferir():
     # No `only`, nao no nome do filtro -- que tambem contem a substring.
     campos = visto["url"].split("only=")[1].split("&")[0].split(",")
     assert "molecule_structures" in campos
+
+
+# ------------------------------------------- gravar antes do fim da coleta
+def test_completar_grava_de_tempos_em_tempos():
+    """Sem isto, a coleta inteira vive em memoria e so vai a disco no fim:
+    um SIGTERM na consulta 243 de 244 joga fora tudo o que a rede ja custou.
+    Medido em 2026-11-29, foi exatamente o que aconteceu."""
+    gravacoes = []
+
+    def obter(url):
+        return {"molecules": [_molecula("CHEMBL1", 1)]}
+    cache = {}
+    natureza.completar(cache, [f"K{i}" for i in range(10)], obter=obter,
+                       hoje="2026-11-29",
+                       ao_gravar=lambda c: gravacoes.append(len(c)),
+                       a_cada=3)
+    # A cada 3 novas entradas, e uma vez no fim com as 10.
+    assert gravacoes == [3, 6, 9, 10]
+
+
+def test_nao_grava_duas_vezes_o_mesmo_estado():
+    """Quando o total e multiplo do intervalo, a gravacao final nao repete:
+    reescrever o mesmo arquivo nao e erro, mas a contagem mentiria."""
+    gravacoes = []
+    natureza.completar({}, ["A", "B"], obter=_resposta(
+        [_molecula("CHEMBL1", 1)]), hoje="2026-11-29",
+        ao_gravar=lambda c: gravacoes.append(len(c)), a_cada=2)
+    assert gravacoes == [2]
+
+
+def test_nao_grava_quando_nada_entrou():
+    """Nada novo, nada a gravar: uma gravacao aqui tocaria o arquivo (e o MD5
+    que a repeticao confere) sem que o conteudo mudasse."""
+    gravacoes = []
+    natureza.completar({"A": {"natureza": natureza.NATURAL}}, ["A"],
+                       obter=_resposta([]), hoje="2026-11-29",
+                       ao_gravar=lambda c: gravacoes.append(len(c)), a_cada=3)
+    assert gravacoes == []
+
+
+def test_falha_na_gravacao_intermediaria_nao_derruba_a_coleta():
+    """O cache que ja esta em memoria vale mais do que a gravacao parcial: a
+    falha e registrada e a coleta segue para a gravacao final."""
+    def ao_gravar(c):
+        raise OSError("disco cheio")
+    cache = {}
+    novos, problemas = natureza.completar(
+        cache, ["A", "B"], obter=_resposta([_molecula("CHEMBL1", 1)]),
+        hoje="2026-11-29", ao_gravar=ao_gravar, a_cada=1)
+    assert novos == 2 and len(cache) == 2
+    assert any("disco cheio" in p for p in problemas)
+
+
+def test_sem_ao_gravar_o_comportamento_e_o_de_antes():
+    cache = {}
+    novos, problemas = natureza.completar(
+        cache, ["A"], obter=_resposta([_molecula("CHEMBL1", 1)]),
+        hoje="2026-11-29")
+    assert novos == 1 and problemas == []
