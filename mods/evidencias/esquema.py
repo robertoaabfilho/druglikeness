@@ -74,6 +74,33 @@ def desescapar(texto: str) -> str:
         lambda m: _DESESCAPE.get(m.group(1), m.group()), texto)
 
 
+def numero_para_celula(valor) -> str:
+    """Numero numa celula de tabela, sem zeros a direita inuteis.
+
+    Seis digitos SIGNIFICATIVOS, e nao seis casas fixas. Casas fixas achatam
+    para `0` tudo abaixo de 5e-7, e zero e uma AFIRMACAO -- "nenhuma
+    atividade" --, que o modelo nao fez: ele disse um numero pequeno. MEDIDO no
+    painel de 20 antibioticos contra GBS, depois que a etapa 1 passou a
+    publicar todo par: a vancomicina e a daptomicina sairam com `valor = 0` nos
+    dois alvos. Com o corte em 0,1 a faixa era inalcancavel.
+
+    A notacao exponencial aparece so quando ela e necessaria para nao mentir
+    sobre o valor. `0.0` exato continua `0`: ai a afirmacao e verdadeira.
+
+    UMA fonte para as duas etapas: `mods/ranquear.py:_texto` delega aqui. Duas
+    formatacoes da mesma grandeza divergem na primeira vez que uma delas muda,
+    e o mesmo `p` apareceria diferente em duas tabelas da mesma execucao.
+    """
+    if valor is None or valor == "":
+        return ""
+    numero = float(valor)
+    if numero == 0.0:
+        return "0"
+    texto = f"{numero:.6g}"
+    return (texto.rstrip("0").rstrip(".")
+            if "." in texto and "e" not in texto else texto)
+
+
 def formatar_atividade(medida: str, relacao: str, valor, unidade: str) -> str:
     """Texto de exibicao, ex. `IC50 = 120 nM`. O chamador deve passar `valor`
     como numero (nao texto ja formatado); assim o decimal sai com ponto."""

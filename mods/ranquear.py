@@ -49,7 +49,7 @@ from mods.evidencias import atomico, procedencia
 from mods.evidencias.manifesto import (hashes_de_entrada_ausentes,
                                        ler_manifesto, texto_do_manifesto,
                                        verificar_manifesto)
-from mods.evidencias.esquema import TIPO_PREDITO
+from mods.evidencias.esquema import TIPO_PREDITO, numero_para_celula
 from mods.evidencias.resumo import MINIMO_TREINO
 from mods.quimica import forma_parental, inchikey_de, molecula
 from mods.portao.esquema import EscritorTSV, ler_tsv
@@ -746,19 +746,11 @@ def _veredito(portao, inchikey) -> tuple[str, str]:
 def _texto(valor) -> str:
     """Numero numa celula, sem zeros a direita inuteis.
 
-    Seis casas FIXAS achatavam para `0` tudo abaixo de 5e-7, e varios
-    compostos ordenados entre si mostravam o mesmo `0` -- a coluna que explica
-    a ordem deixava de explica-la. Seis digitos SIGNIFICATIVOS preservam a
-    magnitude; a notacao exponencial aparece so quando ela e necessaria para
-    nao mentir sobre o valor."""
-    if valor is None or valor == "":
-        return ""
-    numero = float(valor)
-    if numero == 0.0:
-        return "0"
-    texto = f"{numero:.6g}"
-    return texto.rstrip("0").rstrip(".") if "." in texto and "e" not in texto \
-        else texto
+    Delega a `evidencias.esquema.numero_para_celula`, que e a MESMA regra que a
+    etapa 1 usa: seis digitos SIGNIFICATIVOS, e nao seis casas fixas. Duas
+    formatacoes da mesma grandeza divergem na primeira vez que uma delas muda,
+    e o mesmo `p` apareceria diferente em duas tabelas da mesma execucao."""
+    return numero_para_celula(valor)
 
 
 def main(argv=None) -> int:

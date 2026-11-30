@@ -188,10 +188,13 @@ def linhas_preditas(ligantes: list[dict], alvos: list[dict], *, checkpoint: str,
                     "atividade_relatada": formatar_atividade(
                         "p", "=", round(p, 2), "(ECFP4)"),
                     # Numero de verdade (nao o texto de exibicao): a etapa de
-                    # ranking ordena por ele; 6 casas preservam a ordem.
+                    # ranking ordena por ele. Seis digitos SIGNIFICATIVOS, e
+                    # nao seis casas fixas -- `round(p, 6)` achatava para 0
+                    # tudo abaixo de 5e-7, e zero e uma afirmacao que o modelo
+                    # nao fez. A regra e a mesma da etapa 3, de uma fonte so.
                     "medida": "probabilidade",
                     "relacao": "=",
-                    "valor": round(p, 6),
+                    "valor": esquema.numero_para_celula(p),
                     "unidade": "",
                     "pchembl": "",
                     "n_moleculas_treino": r["n_ativos"],

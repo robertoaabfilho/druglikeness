@@ -243,3 +243,41 @@ def test_sem_passar_corte_sai_a_matriz_densa(modelo_falso, rotulos_falsos):
     explicito = list(linhas_preditas(LIGANTES, ALVOS, checkpoint=modelo_falso,
                                      rotulos=rotulos_falsos, corte=0.0))
     assert [l["valor"] for l in padrao] == [l["valor"] for l in explicito]
+
+
+def test_probabilidade_minuscula_nao_e_publicada_como_zero(modelo_falso,
+                                                           rotulos_falsos):
+    """`round(p, 6)` sao SEIS CASAS FIXAS: tudo abaixo de 5e-7 achatava para
+    `0.0`. Com o corte em 0,1 isso era inalcancavel; publicando todo par, nao
+    e -- e MEDIDO no painel de GBS, a vancomicina e a daptomicina sairam com
+    `valor = 0` nos dois alvos.
+
+    Zero e uma AFIRMACAO ('nenhuma atividade'), e o modelo nao a fez: ele disse
+    um numero pequeno. A etapa 3 ja resolvia isto na saida dela, com seis
+    digitos SIGNIFICATIVOS (`ranquear._texto`); a etapa 1 tinha o mesmo
+    problema e nenhuma guarda, e duas formatacoes diferentes para a mesma
+    grandeza divergem na primeira vez que uma delas mudar."""
+    from mods.evidencias.esquema import numero_para_celula
+
+    class _Minusculo:
+        cfg = {"fp": "ECFP4", "bits": 16, "raio": 2}
+
+    # A guarda de formato, direto: e ela que a etapa 1 passa a usar.
+    assert numero_para_celula(1e-9) == "1e-09"
+    assert numero_para_celula(0.0) == "0"
+    assert numero_para_celula(4.54068e-05) == "4.54068e-05"
+    assert numero_para_celula(0.5) == "0.5"
+
+    linhas = list(linhas_preditas(LIGANTES, ALVOS, checkpoint=modelo_falso,
+                                  rotulos=rotulos_falsos))
+    assert all(l["valor"] != "0" for l in linhas), \
+        "pesos aleatorios dao p ~0,5; nenhuma linha deveria sair zerada"
+
+
+def test_a_etapa_1_e_a_etapa_3_formatam_numero_do_mesmo_modo():
+    """Uma fonte so. A etapa 3 importava a sua propria copia, e a etapa 1 usava
+    `round`: o mesmo `p` aparecia diferente nas duas tabelas."""
+    from mods.evidencias.esquema import numero_para_celula
+    from mods.ranquear import _texto
+    for v in (0.0, 1e-9, 4.54068e-05, 0.000114, 0.5, 0.846348):
+        assert _texto(v) == numero_para_celula(v), v
