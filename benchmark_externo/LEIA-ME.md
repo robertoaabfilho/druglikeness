@@ -1121,13 +1121,33 @@ corte no mesmo conjunto onde se mede foi a falha do Adendo 8 e não se repete.
 | 20 | 0,2344 | **0,2435** | 0,2367 | **−0,0068** |
 | 50 | 0,2120 | 0,2193 | 0,2156 | −0,0037 |
 
-Em 147 alvos de medição, prec@20 **melhora em 0 alvos e piora em 10**
-(p=0,0020); prec@50 melhora em 1 e piora em 16 (p=0,00027). Zero melhoras contra
-dez pioras não é ruído.
+Em 147 alvos de medição, pelo teste de sinais sobre os pares discordantes:
 
-**Por que piora, com o número que explica.** O ChemBERTa resgatou **389 dos 588
-ativos (66,2%)** que estavam fora da zona do ECFP4 — resgatar funcionou. Mas
-promoveu decoy suficiente junto para diluir o topo. O corte calibrado ficou em
+| k | combinado vs ecfp | diferença média (IC95) | melhora / piora / empate | sinais |
+|---|---|---|---|---|
+| 5 | 0,2422 vs 0,2449 | −0,0027 [−0,0065; +0,0010] | 0 / 2 / 145 | p=0,50 |
+| 10 | 0,2429 vs 0,2463 | −0,0034 [−0,0063; −0,0005] | 0 / 5 / 142 | p=0,063 |
+| 20 | 0,2367 vs 0,2435 | −0,0068 [−0,0121; −0,0015] | **0 / 10 / 137** | **p=0,0020** |
+| 50 | 0,2156 vs 0,2193 | −0,0037 [−0,0061; −0,0012] | **1 / 16 / 130** | **p=0,00027** |
+
+Zero melhoras contra dez pioras no k=20 não é ruído. **Mas a rejeição se sustenta
+em k=20 e k=50 e não em k=5 e k=10** (p=0,50 e p=0,063) — a versão anterior deste
+adendo citava só os dois k significativos, que é a mesma seletividade de régua
+denunciada acima, agora na direção negativa. O que sustenta o veredito é a
+direção consistente nos quatro k, com IC da diferença média excluindo zero em
+três deles, e nunca um único k.
+
+**Por que piora.** O ChemBERTa admitiu **389 dos 588 ativos (66,2%)** que
+estavam fora da zona do ECFP4. Esse número **não demonstra resgate**, e a versão
+anterior deste adendo dizia que demonstrava: sem a fração de DECOYS admitida no
+mesmo recorte, 66,2% não distingue resgatar de abrir a porta para todos. O
+comparador não foi calculado nem salvo (`precisao_eixo_combinado.py` grava só
+`ativos_fora_ecfp` e `resgatados_cb`, e os vetores brutos não vão a disco), logo
+a afirmação não é verificável a partir dos artefatos.
+
+A evidência dura que existe aponta para o outro lado: 0 melhoras contra 10
+pioras no prec@20. Foi admissão indiscriminada, não resgate — promoveu decoy
+suficiente junto para diluir o topo. O corte calibrado ficou em
 0,9186 com faixa **0,585 a 0,951** entre alvos: um corte global não serve para um
 eixo cuja escala varia tanto de alvo para alvo. E o teto de qualquer conserto é
 baixo — mesmo com corte por alvo, o portão só pode explorar os +0,03 de AUROC do
@@ -1143,18 +1163,48 @@ recusa é sobre o que ele acrescenta, não sobre a implementação.
 ## O achado que vale mais que o negativo
 
 A mesma medição validou o que **está** em produção. A zona de domínio do ECFP4
-bate o `p` puro em todos os k — prec@20 **0,2435 contra 0,2344**, prec@5 0,2449
-contra 0,2367. Isso não tinha sido medido assim antes: a calibração original
-(Adendo 8) era sobre AUROC por banda, não sobre precisão no topo, e o que o
-ranqueamento entrega é o topo. A `mods/ranque/dominio.py` que entrou em produção
-está ganhando acerto onde importa, num holdout temporal de 147 alvos com decoy
-sendo ativo de outro alvo e modelo anterior aos ativos de teste.
+bate o `p` puro em todos os k, e aqui com o **mesmo teste pareado por alvo** que
+rejeitou o eixo combinado — a versão anterior deste adendo afirmava o ganho só
+com as médias agregadas, o que era assimetria de régua: teste para o rival,
+nenhum para a própria conclusão.
+
+| k | ecfp vs base | diferença média (IC95) | melhora / piora | sinais |
+|---|---|---|---|---|
+| 5 | 0,2449 vs 0,2367 | +0,0082 [+0,0017; +0,0146] | 6 / 0 | p=0,031 |
+| 10 | 0,2463 vs 0,2381 | +0,0082 [+0,0033; +0,0130] | 11 / 0 | p=0,00098 |
+| 20 | **0,2435 vs 0,2344** | **+0,0092 [+0,0030; +0,0154]** | **14 / 0** | **p=0,00012** |
+| 50 | 0,2193 vs 0,2120 | +0,0073 [+0,0039; +0,0108] | 31 / 1 | p=1,5×10⁻⁸ |
+
+Zero pioras em três dos quatro k, e o IC da diferença média exclui zero em todos.
+O teste é o mesmo (sinais sobre os pares discordantes, 147 alvos) que deu
+p=0,0020 contra o eixo combinado, então a comparação é da mesma régua.
+
+**Com uma nuance que muda a leitura:** 90% a 96% dos alvos são **empate** — 133
+de 147 no k=20, 141 no k=5. O eixo não mexe em nada para a grande maioria, e o
++0,009 médio está concentrado nos 14 alvos em que ele muda a ordem. "Ganhando
+acerto onde importa" é verdade, e é isto que a frase quer dizer: não um ganho
+distribuído, e sim nenhuma piora onde ele age.
+
+Isso não tinha sido medido assim antes: a calibração original (Adendo 8) era
+sobre AUROC por banda, não sobre precisão no topo, e o que o ranqueamento
+entrega é o topo. A `mods/ranque/dominio.py` que entrou em produção está
+ganhando acerto num holdout temporal de 147 alvos com decoy sendo ativo de outro
+alvo e modelo anterior aos ativos de teste.
+
+O Wilcoxon pareado é a ferramenta errada aqui e não foi usado: com 141 empates em
+147 alvos no k=5, dividir os empates afoga o sinal (p=0,34 onde o teste de
+sinais dá 0,031). Quem decide é o par discordante.
 
 ## Limites desta medição
 
 * O corte do ChemBERTa é global. A faixa 0,585–0,951 entre alvos sugere que um
   corte por alvo se comportaria melhor, e isso **não foi medido** — a decisão de
   não medir vem do teto imposto pelo eixo, não de o experimento ser inviável.
+* A taxa de decoy admitido no recorte "fora da zona do ECFP4" **não foi
+  medida**, e é ela que daria sentido aos 66,2% de ativos admitidos. Duas
+  colunas no script (`decoys_fora_ecfp`, `decoys_resgatados_cb`) resolveriam
+  isso; refazer agora exige reexecutar o ONNX e os embeddings sobre os 317
+  alvos.
 * 25 alvos chegam a 10 ativos na zona morta, de 300 medidos. A zona morta é um
   lugar raro: 674 ativos em 78.646 moléculas (0,86%).
 * 5 dos 322 alvos da sondagem ficaram fora: 3 por passarem de 15 mil atividades
@@ -1168,6 +1218,10 @@ sendo ativo de outro alvo e modelo anterior aos ativos de teste.
 Arquivos: `coletar_painel.py`, `chemberta_painel.py`,
 `precisao_eixo_combinado.py`, `resultado_chemberta_dominio.tsv`,
 `resultado_precisao_combinada.tsv`.
+
+Os testes pareados das duas tabelas acima saem de `precisao_pareada.py`, que os
+recalcula do TSV nos dois sentidos e sem depender de scipy — número publicado
+sem meio de recalcular é a mesma falha noutra forma.
 
 # Adendo 10: o ConPLex fica acima do azar, e ainda assim não entra
 
