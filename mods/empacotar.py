@@ -139,6 +139,24 @@ def conteudo(*, completo: bool = True) -> list[dict]:
     if completo:
         for destino in ("input/ligantes.tsv", "input/evidencias_chembl.csv"):
             juntar(caminhos.RAIZ / destino, destino)
+        # As SUBPASTAS de `input/`: uma por painel declarado em
+        # `json/config.<painel>.json`.
+        #
+        # Antes so os nomes fixos do topo entravam, e o pacote saia com
+        # `completo: true` levando `json/config.c_jejuni.json` e
+        # `json/config.gbs_doenca.json` e NAO levando
+        # `input/orangebook/ligantes.tsv` nem o `evidencias_chembl.csv` dele --
+        # configuracao versionada apontando para arquivo que nao viajava. O
+        # pacote existe para RODAR e REPRODUZIR na outra maquina, e config sem
+        # o dado dela nao reproduz nada.
+        if caminhos.INPUT.is_dir():
+            for arquivo in sorted(caminhos.INPUT.rglob("*")):
+                if not arquivo.is_file():
+                    continue
+                relativo = arquivo.relative_to(caminhos.INPUT)
+                if len(relativo.parts) < 2:
+                    continue      # topo: ja tratado pelos nomes fixos
+                juntar(arquivo, f"input/{relativo.as_posix()}")
         acervo = caminhos.RAIZ / "dados/openfda"
         if acervo.is_dir():
             for arquivo in sorted(acervo.rglob("*")):

@@ -235,3 +235,61 @@ def test_nenhum_teste_compacta_o_pacote_completo():
     for achado in re.finditer(r"empacotar\.montar\(", fonte):
         trecho = fonte[achado.end():achado.end() + 120]
         assert "completo=False" in trecho, trecho.splitlines()[0]
+
+
+# ===========================================================================
+# As entradas dos paineis
+# ===========================================================================
+def test_o_pacote_leva_as_subpastas_de_input(tmp_path, monkeypatch):
+    """`input/` ganhou subpastas -- uma por painel declarado em
+    `json/config.<painel>.json` -- e o empacotador so levava quatro nomes
+    fixos no topo: `procedencia.json`, `alvos.txt`, `sintomas.txt`,
+    `ligantes.tsv` e `evidencias_chembl.csv`.
+
+    Resultado MEDIDO: o pacote saiu com `completo: true` levando
+    `json/config.c_jejuni.json` e `json/config.gbs_doenca.json` e NAO levando
+    `input/orangebook/ligantes.tsv` nem `input/orangebook/evidencias_chembl.csv`
+    -- os configs apontavam para arquivos que nao estavam no zip. O pacote
+    existe para RODAR e REPRODUZIR na outra maquina, e configuracao versionada
+    cujo dado nao viaja nao reproduz nada.
+    """
+    from mods import caminhos, empacotar
+
+    raiz = tmp_path / "proj"
+    (raiz / "input" / "orangebook").mkdir(parents=True)
+    (raiz / "input" / "procedencia.json").write_text("{}", encoding="utf-8")
+    (raiz / "input" / "ligantes.tsv").write_text("#nome\n", encoding="utf-8")
+    (raiz / "input" / "orangebook" / "ligantes.tsv").write_text(
+        "#nome\tsmiles\nx\tCCO\n", encoding="utf-8")
+    (raiz / "input" / "orangebook" / "evidencias_chembl.csv").write_text(
+        "InChIKey\n", encoding="utf-8")
+    monkeypatch.setattr(caminhos, "RAIZ", raiz)
+    monkeypatch.setattr(caminhos, "INPUT", raiz / "input")
+    monkeypatch.setattr(caminhos, "MODELO", raiz / "modelo")
+    monkeypatch.setattr(caminhos, "PROCEDENCIA",
+                        raiz / "input" / "procedencia.json")
+
+    destinos = {i["destino"] for i in empacotar.conteudo(completo=True)}
+    assert "input/orangebook/ligantes.tsv" in destinos
+    assert "input/orangebook/evidencias_chembl.csv" in destinos
+
+
+def test_o_enxuto_deixa_de_fora_a_subpasta_grande(tmp_path, monkeypatch):
+    """`--enxuto` existe para deixar de fora o que e grande. A subpasta de
+    painel tem a mesma natureza do `input/ligantes.tsv` do topo -- dado de
+    entrada, nao codigo -- e segue a mesma regra."""
+    from mods import caminhos, empacotar
+
+    raiz = tmp_path / "proj"
+    (raiz / "input" / "orangebook").mkdir(parents=True)
+    (raiz / "input" / "procedencia.json").write_text("{}", encoding="utf-8")
+    (raiz / "input" / "orangebook" / "ligantes.tsv").write_text(
+        "#nome\n", encoding="utf-8")
+    monkeypatch.setattr(caminhos, "RAIZ", raiz)
+    monkeypatch.setattr(caminhos, "INPUT", raiz / "input")
+    monkeypatch.setattr(caminhos, "MODELO", raiz / "modelo")
+    monkeypatch.setattr(caminhos, "PROCEDENCIA",
+                        raiz / "input" / "procedencia.json")
+
+    destinos = {i["destino"] for i in empacotar.conteudo(completo=False)}
+    assert "input/orangebook/ligantes.tsv" not in destinos
