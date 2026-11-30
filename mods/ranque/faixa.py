@@ -146,6 +146,86 @@ def _melhor(linhas, campo):
     return melhor_valor, melhor_linha
 
 
+# Tipos de alvo que sao SISTEMA VIVO: o ensaio mede fenotipo, nao afinidade a
+# uma proteina purificada. Vocabulario do ChEMBL (`target_type`), e sao 2.376
+# dos 7.676 alvos do modelo: 1.451 `CELL-LINE`, 838 `ORGANISM`, 87 `TISSUE`.
+TIPOS_DE_SISTEMA_VIVO = frozenset({"ORGANISM", "CELL-LINE", "TISSUE"})
+
+AGREGACAO_MEDIANA = "mediana"
+AGREGACAO_MAXIMA = "max"
+
+
+def agregacao_do_alvo(tipo_alvo: str) -> str:
+    """Qual regra agrega as medidas deste alvo.
+
+    MEDIANA para sistema vivo, MAXIMO para alvo molecular.
+
+    `max` se defende num ensaio dirigido a proteina: entre dois IC50 do mesmo
+    alvo, o do ensaio melhor conduzido tende a ser o mais potente. Nao se
+    defende em MIC, que e fenotipo de celula inteira -- depende de inoculo,
+    meio, tempo e critério de leitura, e `max` escolhe o laboratorio mais
+    otimista. MEDIDO no painel de 20 antibioticos contra `Streptococcus
+    agalactiae`: para a penicilina G, `max` publicava pchembl 7,32 (UM ensaio
+    de 0,016 ug/mL entre 59) contra mediana 0,25 ug/mL -- pchembl 6,13, o valor
+    de livro-texto. Dezesseis vezes de diferenca.
+
+    Nao e constante nem parametro novo: `tipo_alvo` ja e publicado pela etapa
+    1. Campo vazio cai no MAXIMO -- ausencia de dado nao e motivo para trocar
+    a regra de agregacao em silencio.
+    """
+    return (AGREGACAO_MEDIANA
+            if (tipo_alvo or "").strip().upper() in TIPOS_DE_SISTEMA_VIVO
+            else AGREGACAO_MAXIMA)
+
+
+def _mediana(valores: list[float]) -> float:
+    ordenados = sorted(valores)
+    meio = len(ordenados) // 2
+    if len(ordenados) % 2:
+        # Valor de uma LINHA real: devolvido como veio, sem arredondar -- a
+        # precisao e a da fonte.
+        return ordenados[meio]
+    # Media dos dois centrais: numero CALCULADO, e o unico caso em que o
+    # publicado nao e valor de linha nenhuma. Duas casas, a precisao do
+    # pchembl, para nao publicar 6.300000000000001 numa coluna de TSV.
+    return round((ordenados[meio - 1] + ordenados[meio]) / 2.0, 2)
+
+
+def agregar_medidas(linhas) -> tuple[float | None, dict | None, str]:
+    """(valor, linha representativa, regra) do melhor ALVO destas linhas.
+
+    A agregacao e POR ALVO, e so depois se escolhe entre alvos. Um maximo
+    global sobre a faixa misturava alvos, e a mediana de um conjunto que
+    atravessa dois alvos nao e a potencia em nenhum dos dois.
+
+    A linha devolvida e a que a saida CITA. Com `max` ela e a que deu o
+    numero, como antes. Com `mediana` o numero pode nao ser o valor de nenhuma
+    linha, e a citada e a de pchembl mais PROXIMO do publicado: colar nela o
+    texto de um ensaio distante seria citacao falsa, e `medida_agregacao`
+    avisa que o numero e agregado.
+    """
+    por_alvo: dict[tuple, list[tuple[float, dict]]] = {}
+    for linha in linhas:
+        valor = _numero(linha.get("pchembl"))
+        if valor is None:
+            continue
+        por_alvo.setdefault(_identidade_do_alvo(linha), []).append((valor, linha))
+
+    melhor = (None, None, AGREGACAO_MAXIMA)
+    for pares in por_alvo.values():
+        regra = agregacao_do_alvo(pares[0][1].get("tipo_alvo"))
+        valores = [v for v, _ in pares]
+        valor = (_mediana(valores) if regra == AGREGACAO_MEDIANA
+                 else max(valores))
+        # Empate de distancia resolve pelo maior pchembl, que e deterministico
+        # -- a ordem das linhas do arquivo nao pode decidir qual ensaio e
+        # citado.
+        representativa = min(pares, key=lambda p: (abs(p[0] - valor), -p[0]))[1]
+        if melhor[0] is None or valor > melhor[0]:
+            melhor = (valor, representativa, regra)
+    return melhor
+
+
 def _ou_vazio(valor):
     """None vira celula vazia. Nunca zero: zero afirmaria medida nula onde nao
     houve medida -- a mesma regra do `p_negativo` indeterminado."""
@@ -236,6 +316,9 @@ _DETALHE_DA_MEDIDA = {"medida_relacao": "relacao",
                       # separar os dois sem ler prosa.
                       "medida_pchembl_origem": "pchembl_origem"}
 
+# `medida_agregacao` nao sai de um CAMPO da linha: ela diz qual REGRA produziu
+# o numero publicado, e por isso e preenchida pelo agregador, nao pelo mapa.
+
 
 def classificar(linhas: list[dict], *, p_negativo: float | None,
                 zona_por_alvo: dict | None = None,
@@ -308,7 +391,7 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
                  "veredito": VEREDITO_SEM_EVIDENCIA, "veredito_motivo": "",
                  "medida_relacao": "", "medida_relatada": "",
                  "medida_documento": "", "medida_ano": "",
-                 "medida_pchembl_origem": "",
+                 "medida_pchembl_origem": "", "medida_agregacao": "",
                  # Vazio e nao 0: a contagem so existe se houver medida, e um
                  # zero numa coluna de contagem convida a somar.
                  "medida_n_ensaios": "",
@@ -321,11 +404,12 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
 
     faixa_medida = pchembl = None
     for faixa in ("1a", "1b"):
-        pchembl, linha = _melhor(por_faixa[faixa], "pchembl")
+        pchembl, linha, regra = agregar_medidas(por_faixa[faixa])
         if pchembl is not None:
             faixa_medida = faixa
             resultado.update(
-                pchembl=pchembl, alvo_medido=_nome_do_alvo(linha),
+                pchembl=pchembl, medida_agregacao=regra,
+                alvo_medido=_nome_do_alvo(linha),
                 alvo_medido_uniprot=(linha.get("alvo_uniprot") or "").strip(),
                 alvo_medido_procedencia=procedencia_do_alvo(
                     linha.get("origem_alvo")))

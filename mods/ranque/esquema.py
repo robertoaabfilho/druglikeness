@@ -14,7 +14,7 @@ COLUNAS_RANKING = [
     "veredito", "veredito_motivo",
     "alvo_medido", "alvo_medido_uniprot", "alvo_medido_procedencia",
     "alvo_medido_escore_associacao", "alvo_medido_sintoma",
-    "pchembl", "medida_pchembl_origem",
+    "pchembl", "medida_pchembl_origem", "medida_agregacao",
     "medida_relacao", "medida_relatada", "medida_n_ensaios",
     "medida_documento", "medida_ano",
     "alvo_previsto", "alvo_previsto_uniprot", "alvo_previsto_procedencia",
@@ -92,6 +92,20 @@ COLUNAS_RANKING = [
 # pchembl, a faixa medida nao existia e quatro compostos COM ensaio publicado
 # saiam como `sem evidencia`. Um numero derivado ordena igual a um curado, e
 # por isso ele nao pode ser indistinguivel dele.
+#
+# `medida_agregacao` diz qual REGRA produziu o `pchembl` publicado: `mediana`
+# para alvo que e sistema vivo (`ORGANISM`, `CELL-LINE`, `TISSUE`) e `max` para
+# alvo molecular. `max` se defende em ensaio dirigido a proteina; em MIC nao,
+# porque MIC e fenotipo e `max` escolhe o laboratorio mais otimista -- no
+# painel de GBS, `max` dava a penicilina G pchembl 7,32 a partir de um unico
+# ensaio de 0,016 ug/mL entre 59, contra mediana 0,25 ug/mL (pchembl 6,13).
+#
+# A agregacao e POR ALVO, e so depois se escolhe entre alvos: a mediana de um
+# conjunto que atravessa dois alvos nao e a potencia em nenhum dos dois. Com
+# `mediana` de numero PAR de ensaios o valor publicado pode nao ser o de linha
+# nenhuma, e o bloco `medida_*` cita o ensaio de pchembl mais PROXIMO dele --
+# e e por isso que esta coluna existe, para o leitor saber que o numero e
+# agregado e nao a citacao exata.
 #
 # `medida_ano` sai separado de `medida_documento` para poder ser lido como
 # numero sem partir texto, e nenhum dos dois entra no valor: um ensaio de 2021

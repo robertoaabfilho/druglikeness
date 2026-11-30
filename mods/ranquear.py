@@ -985,6 +985,7 @@ def main(argv=None) -> int:
                     "pchembl": _texto(resultado["pchembl"]),
                     "medida_pchembl_origem":
                         resultado["medida_pchembl_origem"],
+                    "medida_agregacao": resultado["medida_agregacao"],
                     "medida_relacao": resultado["medida_relacao"],
                     "medida_relatada": resultado["medida_relatada"],
                     "medida_n_ensaios": resultado["medida_n_ensaios"],

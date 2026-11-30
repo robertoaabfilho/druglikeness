@@ -16,13 +16,13 @@
     "efo": []
   },
   "portao": {
-    "evidencias": "tsv/gbs/etapa1/evidencias.tsv",
     "ligantes": "input/gbs/ligantes.tsv",
     "alvos": "tsv/gbs/etapa1/alvos_enriquecidos.tsv",
     "saida": "tsv/gbs/portao",
     "cache": "json/cache_rede",
     "gpu": false,
-    "acervo_bula": null
+    "acervo_bula": null,
+    "_nota_sem_evidencias": "Sem a chave `evidencias`, o portao julga TODOS os ligantes da entrada, e nao so os que tem evidencia. Os cinco criterios nao dependem de evidencia nenhuma -- SMILES, bula, alerta estrutural, toxicidade --, e num painel de prospeccao o composto SEM evidencia conhecida e justamente o que interessa julgar. A chave existe para a base de 107.123 ligantes, onde o ADMET-AI em todos custa caro; com 20 nao custa nada."
   },
   "ranking": {
     "evidencias": "tsv/gbs/etapa1/evidencias.tsv",

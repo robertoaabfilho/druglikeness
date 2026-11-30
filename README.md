@@ -117,7 +117,7 @@ git clone https://github.com/robertoaabfilho/druglikeness.git
 cd druglikeness
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                                  # 1.078 testes, nenhum usa rede
+python -m pytest -q                                  # 1.088 testes, nenhum usa rede
 ```
 
 Depois:
@@ -498,14 +498,36 @@ alvo, valor** — sem nenhuma constante arbitrada:
 
 | faixa | quem cai nela | o que ordena dentro |
 |---|---|---|
-| **1a** | medida em alvo **seu** | `max pchembl` |
-| **1b** | medida em alvo do enriquecimento | `max pchembl` |
+| **1a** | medida em alvo **seu** | `pchembl` agregado |
+| **1b** | medida em alvo do enriquecimento | `pchembl` agregado |
 | **2a** | só prevista, alvo **seu** | `max p × (1 − p_negativo)` |
 | **2b** | só prevista, alvo do enriquecimento | idem |
 | **3** | nenhuma evidência em alvo afirmativo | **não ranqueia** |
 
-`max` e não soma: somar evidências de alvos diferentes somaria grandezas que
-não se somam, e premiaria o composto promíscuo.
+Nunca soma: somar evidências de alvos diferentes somaria grandezas que não se
+somam, e premiaria o composto promíscuo. Entre alvos é sempre o **máximo** —
+o melhor alvo manda.
+
+**Dentro de um alvo, a agregação depende do tipo dele**, e `medida_agregacao`
+diz qual regra valeu:
+
+| tipo do alvo | regra | por quê |
+|---|---|---|
+| `ORGANISM`, `CELL-LINE`, `TISSUE` | **mediana** | o ensaio mede fenótipo e depende de inóculo, meio, tempo e critério de leitura; `max` escolheria o laboratório mais otimista |
+| alvo molecular, ou tipo ausente | **máximo** | entre dois IC50 do mesmo alvo, o do ensaio melhor conduzido tende a ser o mais potente |
+
+Não é constante nova: `tipo_alvo` já vem da etapa 1. O que motivou a distinção
+está medido no painel de 20 antibióticos contra *S. agalactiae*: `max`
+publicava, para a **penicilina G**, `pchembl 7,32` — vindo de um único ensaio
+de `0,016 µg/mL` entre **59** —, enquanto a mediana dos 59 é `0,25 µg/mL`
+(`pchembl 6,13`), que é o valor de livro-texto. Dezesseis vezes de diferença,
+escolhida pelo laboratório mais otimista. Com a mediana a penicilina saiu de 3º
+para 12º, e os 17 compostos deixaram de se amontoar na faixa do melhor caso.
+
+Com mediana de número **par** de ensaios o valor publicado pode não ser o de
+nenhuma linha; aí o bloco `medida_*` cita o ensaio de `pchembl` mais próximo
+dele, e é por isso que `medida_agregacao` existe — para o leitor saber que o
+número é agregado e não a citação exata.
 
 O antialvo não é declarado, é **deduzido**: alvo não afirmativo ∧ organismo ≠
 *Homo sapiens* ∧ ≥ 50 moléculas de treino ∧ não é ortólogo de um alvo
@@ -732,7 +754,7 @@ bibliografia. `veredito_motivo` diz a razão literal.
 
 ---
 
-## As 44 colunas de `lista.tsv` e `ranking.tsv`
+## As 45 colunas de `lista.tsv` e `ranking.tsv`
 
 As duas tabelas têm **o mesmo cabeçalho**, porque é a mesma linha.
 
@@ -744,7 +766,7 @@ As duas tabelas têm **o mesmo cabeçalho**, porque é a mesma linha.
 | decisão | `faixa`, `valor` | a faixa e o número que ordenou |
 | autorização | `veredito`, `veredito_motivo` | o que a linha autoriza |
 | canal medido | `alvo_medido`, `alvo_medido_uniprot`, `alvo_medido_procedencia`, `alvo_medido_escore_associacao`, `alvo_medido_sintoma` | o alvo da medida, com seu escore de doença |
-| a medida | `pchembl`, `medida_pchembl_origem`, `medida_relacao`, `medida_relatada`, `medida_n_ensaios`, `medida_documento`, `medida_ano`, `medida_sem_pchembl` | o que a medida afirma |
+| a medida | `pchembl`, `medida_pchembl_origem`, `medida_agregacao`, `medida_relacao`, `medida_relatada`, `medida_n_ensaios`, `medida_documento`, `medida_ano`, `medida_sem_pchembl` | o que a medida afirma |
 | canal previsto | `alvo_previsto`, `alvo_previsto_uniprot`, `alvo_previsto_procedencia`, `alvo_previsto_escore_associacao`, `alvo_previsto_sintoma` | o alvo da previsão, que pode ser outro |
 | a previsão | `p_afirmativo`, `valor_previsto`, `p_negativo`, `alvo_negativo` | `p` cru, `p × (1 − p_negativo)`, e o antialvo deduzido |
 | por que esta previsão | `sim_top5`, `similar_mais_proximo`, `similar_sim`, `similar_pchembl`, `zona_dominio`, `previsto_auroc_da_zona` | a leitura de similaridade e a confiabilidade medida |
@@ -941,7 +963,7 @@ há processo filho nenhum e a questão não existe.
 ## Testes
 
 ```bash
-python -m pytest -q      # 1.078 testes
+python -m pytest -q      # 1.088 testes
 ```
 
 Nenhum usa rede — a fixture `sem_rede` bloqueia socket de internet e falha o
