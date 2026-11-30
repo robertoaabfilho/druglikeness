@@ -16,7 +16,7 @@ def test_execucao_minima_produz_tabela_valida_e_manifesto(tmp_path):
     assert codigo == SAIDA_PARCIAL
     assert saida.read_text(encoding="utf-8").splitlines()[0].startswith("#ligante\t")
     m = ler_manifesto(tmp_path / "manifesto.json")
-    assert m["parametros"]["corte"] == 0.1
+    assert m["parametros"]["corte"] == 0.0
     assert "pipeline_commit" in m["versoes"]
     assert m["versoes"]["python"] and m["versoes"]["rdkit"] not in ("", "ausente")
     assert m["contagens"]["execucao_parcial"] is True

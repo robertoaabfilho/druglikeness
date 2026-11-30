@@ -88,9 +88,21 @@ def casar_alvos(alvos: list[dict], rotulos: list[dict],
 
 
 def linhas_preditas(ligantes: list[dict], alvos: list[dict], *, checkpoint: str,
-                    rotulos: list[dict], corte: float = 0.1,
+                    rotulos: list[dict], corte: float = 0.0,
                     contagens: dict | None = None) -> Iterator[dict]:
     """Uma linha por par ligante/alvo com probabilidade >= `corte`.
+
+    O padrao e ZERO: publica tudo. O corte era 0,1 e o proposito dele e
+    tamanho de arquivo -- mas ele decidia coisa que nao e dele. A faixa da
+    etapa 3 usava a EXISTENCIA da linha como critério, logo um filtro de
+    tamanho escolhia a faixa de todo composto; e `p_afirmativo` saia vazia
+    para quem ficasse abaixo, o que nao distingue 0,09 de 0,0001 -- medido no
+    painel de 20 antibioticos contra GBS, onde a vancomicina saiu sem previsao
+    publicada e nao havia como saber qual dos dois casos era.
+
+    Quem decide a faixa agora e `faixa.CORTE_FAIXA`, declarado na etapa que a
+    usa. Este corte volta a ser so o que diz ser: um limite de tamanho, para
+    quem precisar dele.
 
     `contagens`, se dado, recebe `smiles_ilegiveis` (ligantes cujo fingerprint
     nao pode ser calculado e que por isso nunca foram pontuados) e `problemas`

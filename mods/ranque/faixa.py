@@ -151,6 +151,32 @@ def _melhor(linhas, campo):
 # dos 7.676 alvos do modelo: 1.451 `CELL-LINE`, 838 `ORGANISM`, 87 `TISSUE`.
 TIPOS_DE_SISTEMA_VIVO = frozenset({"ORGANISM", "CELL-LINE", "TISSUE"})
 
+# O limiar que QUALIFICA a faixa prevista. Da etapa 3, declarado, e registrado
+# no manifesto.
+#
+# Antes `classificar` nao tinha limiar: o critério para `2a` era a EXISTENCIA
+# de uma linha prevista em alvo do usuario, e quem decidia essa existencia era
+# o `--corte` da ETAPA 1 -- um filtro pos-predicao cujo proposito e tamanho de
+# arquivo. A faixa de um composto dependia de um parametro de outra etapa, e o
+# mesmo `evidencias.tsv` regerado com outro corte mudava a faixa de todo mundo
+# sem nada reclamar. Publicar e qualificar eram a mesma pergunta por acidente.
+#
+# O padrao e ZERO: toda previsao publicada qualifica.
+#
+# Eu havia posto 0,1 aqui -- o corte de publicacao da etapa 1 -- supondo que
+# isso reproduzisse o comportamento de antes. NAO reproduz, e a suite mostrou:
+# as duas AUC medidas do projeto (0,750 sem canal negativo e 0,806 com) sao
+# calculadas por `classificar` sobre a fixture do controle de 12, onde a melhor
+# previsao da pregabalina entre os 9 alvos pedidos e 0,0217 e a da gabapentina
+# e menor ainda. Com limiar 0,1 as duas caem na faixa 3, ficam sem `valor`, e a
+# AUC sai `nan`. As medicoes do projeto foram feitas com TODA previsao
+# qualificando, e um limiar acima de zero as invalidaria em silencio.
+#
+# Zero tambem e o que o uso pede: um p de 0,02 e informacao -- distingue-se de
+# 0,0001 --, e descartar a ordem dele e jogar fora o eixo que o preditor
+# produziu. Quem quiser um piso o declara.
+CORTE_FAIXA = 0.0
+
 AGREGACAO_MEDIANA = "mediana"
 AGREGACAO_MAXIMA = "max"
 
@@ -323,7 +349,8 @@ _DETALHE_DA_MEDIDA = {"medida_relacao": "relacao",
 def classificar(linhas: list[dict], *, p_negativo: float | None,
                 zona_por_alvo: dict | None = None,
                 associacao_por_alvo: dict | None = None,
-                vizinho_por_alvo: dict | None = None) -> dict:
+                vizinho_por_alvo: dict | None = None,
+                corte_faixa: float = CORTE_FAIXA) -> dict:
     """Faixa e valor de UM composto, a partir das linhas de evidencia dele.
 
     `p_negativo` e o agregado do canal negativo, ou None quando a execucao nao
@@ -427,13 +454,38 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
                              alvo_medido_sintoma=sintoma)
             break
 
-    faixa_prevista = valor_previsto = None
+    # PUBLICAR e QUALIFICAR sao perguntas separadas, e a escolha da linha
+    # publicada acontece ANTES do limiar:
+    #
+    # * a sub-faixa e PROCEDENCIA, nao valor, entao `2a` vence `2b` sempre que
+    #   qualifica -- mesmo com p menor;
+    # * se `2a` nao qualifica e `2b` qualifica, a faixa e `2b`, e as colunas
+    #   descrevem a linha do enriquecimento, que e a que de fato ordena;
+    # * se nenhuma qualifica, a faixa e 3 e as colunas descrevem a melhor
+    #   previsao em alvo SEU, quando existe -- e ela que responde a pergunta
+    #   do usuario, mesmo valendo 0,004.
+    #
+    # Antes isto era um laco com `break` na primeira sub-faixa que tivesse
+    # QUALQUER linha, o que bastava porque a existencia da linha era o
+    # critério. Com todos os pares publicados, `2a` tem sempre linha, e o
+    # `break` tornaria `2b` inalcancavel -- nao por decisao, mas por acidente.
+    candidatos = []
     for faixa in ("2a", "2b"):
         p, linha = _melhor(por_faixa[faixa], "valor")
-        if p is None:
-            continue
-        faixa_prevista = faixa
-        valor_previsto = p if p_negativo is None else p * (1.0 - p_negativo)
+        if p is not None:
+            candidatos.append((faixa, p, linha))
+
+    faixa_prevista = valor_previsto = None
+    escolhido = next((c for c in candidatos if c[1] >= corte_faixa), None)
+    if escolhido is None:
+        escolhido = candidatos[0] if candidatos else None
+    else:
+        faixa_prevista = escolhido[0]
+        valor_previsto = (escolhido[1] if p_negativo is None
+                          else escolhido[1] * (1.0 - p_negativo))
+
+    if escolhido is not None:
+        _faixa_do_candidato, p, linha = escolhido
         # A zona NAO entra no valor: ela desempata depois, em `chave`.
         # Multiplicar o `p` por um fator de confiabilidade exigiria uma
         # constante que o dado nao calibra -- o mesmo motivo pelo qual a
@@ -447,7 +499,7 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
         chave_alvo = ((linha.get("alvo_uniprot") or "").strip()
                       or (linha.get("alvo_chembl_id") or "").strip())
         resultado.update(
-            p_afirmativo=p, valor_previsto=valor_previsto,
+            p_afirmativo=p, valor_previsto=_ou_vazio(valor_previsto),
             alvo_previsto=_nome_do_alvo(linha),
             alvo_previsto_uniprot=(linha.get("alvo_uniprot") or "").strip(),
             alvo_previsto_procedencia=procedencia_do_alvo(
@@ -470,7 +522,6 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
             # habilidade ao lado.
             previsto_auroc_da_zona=_ou_vazio(
                 dominio.auroc_da_zona(resultado["zona_dominio"])))
-        break
 
     # A faixa e o valor que ORDENAM: o canal medido manda quando existe.
     # O bloco de colunas do alvo (`alvo_uniprot`, `alvo_procedencia`) descreve

@@ -7,16 +7,27 @@ A suite inteira passava verde sobre uma afirmacao falsa: que as faixas `1b` e
 `2b` sao inalcancaveis em producao, porque a etapa 1 escreveria uma linha
 prevista para todo par composto x alvo e a faixa `2a` nunca ficaria vazia.
 
-Isso vale SO com `--corte 0,0`. O corte e um filtro pos-predicao
-(`mods/evidencias/predito.py:152`, `if p < corte: continue`) e o padrao e 0,1.
-No corte padrao, dos 60.384 pares do run real sobram 297 linhas, e
-`classificar` poe 51 compostos em `2b` contra 19 em `2a` -- `2b` e a faixa
-MAIS comum.
+Isso valia SO com `--corte 0,0`, e o padrao era 0,1: dos 60.384 pares do run
+real sobravam 297 linhas, e `classificar` punha 51 compostos em `2b` contra 19
+em `2a` -- `2b` era a faixa MAIS comum.
 
 Nenhuma fixture do repositorio tinha a densidade nem o corte da etapa 1 real,
 entao nenhum teste podia contradizer a afirmacao. Esta tem as duas coisas, e o
 teste do piso de `valor` e o que impede que ela seja regenerada no regime
 errado sem a suite notar.
+
+O QUE MUDOU DEPOIS: o corte de publicacao da etapa 1 passou a ser 0 -- publica
+todo par --, e quem qualifica a faixa passou a ser `faixa.CORTE_FAIXA`,
+declarado na etapa 3. Esta fixture deixa de representar o padrao e passa a ser
+o REGISTRO do regime 0,1; as contagens e as AUC daqui continuam reproduzindo-se
+porque a faixa nao depende mais de quais linhas foram publicadas, e e isso que
+`test_a_faixa_nao_depende_mais_de_quais_linhas_foram_publicadas` prende.
+
+Consequencia que NAO e deste arquivo resolver: com publicacao completa E piso
+zero, todo composto tem previsao em alvo seu, logo todo composto cai em `2a` e
+`2b` fica inalcancavel -- porque a sub-faixa e preferencia ABSOLUTA de
+procedencia, e nao comparacao de valor. Um composto com 0,0001 no alvo pedido e
+0,95 num alvo da doenca e ordenado pelo 0,0001. Decisao em aberto.
 
 Desenho: `docs/superpowers/specs/2026-11-26-fase3-topologia-design.md`.
 """
@@ -225,15 +236,54 @@ def test_todo_composto_da_fixture_tem_rotulo_versionado():
     assert _sem_rotulo() == []
 
 
-def test_o_corte_de_producao_e_o_padrao_da_etapa_1():
-    """O literal 0,1 deste arquivo tem de SER o padrao real da etapa 1.
+def test_a_etapa_1_nao_corta_mais_a_publicacao():
+    """O corte de publicacao saiu de 0,1 para 0: a etapa 1 publica a previsao
+    de todo par ligante x alvo.
 
-    Sem este teste, mudar o padrao para 0,05 ou 0,2 deixaria os outros doze
-    verdes enquanto a fixture silenciosamente parava de representar producao
-    -- o unico buraco da guarda do piso."""
+    Este teste substitui um que exigia o contrario -- que o literal 0,1 deste
+    arquivo FOSSE o padrao da etapa 1, porque a fixture representava producao.
+    Ela nao representa mais o padrao: e o registro do regime 0,1, e um
+    SUBCONJUNTO do que o padrao de hoje publica. As contagens de faixa e as
+    AUC medidas aqui descrevem aquele regime, e continuam reproduzindo-se
+    porque a faixa deixou de depender de quais linhas foram publicadas."""
     padrao = inspect.signature(
         predito.linhas_preditas).parameters["corte"].default
-    assert padrao == CORTE_DE_PRODUCAO
+    assert padrao == 0.0
+
+
+def test_a_faixa_nao_depende_mais_de_quais_linhas_foram_publicadas():
+    """A invariante que o desacoplamento compra, e que o teste antigo tentava
+    alcancar pelo lado errado.
+
+    Antes, o critério de `2a` era a EXISTENCIA de uma linha prevista em alvo do
+    usuario, e quem decidia essa existencia era o corte de PUBLICACAO da etapa
+    1. Publicar mais movia compostos de `2b` para `2a` sem que nada no ranking
+    tivesse mudado de opiniao.
+
+    Agora, acrescentar a um composto de `2b` uma previsao fraca no alvo dele --
+    exatamente a linha que o corte 0,1 omitia -- nao o move, desde que o piso
+    da etapa 3 seja o mesmo 0,1. A faixa passou a depender de um numero
+    declarado na etapa que a usa."""
+    from mods.ranque.faixa import classificar
+
+    por_composto = _por_composto()
+    de_2b = [(k, linhas) for k, linhas in por_composto.items()
+             if classificar(linhas, p_negativo=None,
+                            corte_faixa=CORTE_DE_PRODUCAO)["faixa"] == "2b"]
+    assert de_2b, "a fixture nao tem composto em 2b; teste invalido"
+
+    chave, linhas = de_2b[0]
+    fraca = dict(linhas[0])
+    fraca.update(valor="0.03", origem_alvo="usuario",
+                 alvo_chembl_id="CHEMBL228", alvo_uniprot="")
+    r = classificar(linhas + [fraca], p_negativo=None,
+                    corte_faixa=CORTE_DE_PRODUCAO)
+    assert r["faixa"] == "2b", chave
+    # E a previsao fraca NAO desaparece: ela e publicada, com o alvo dela.
+    com_piso_zero = classificar(linhas + [fraca], p_negativo=None,
+                                corte_faixa=0.0)
+    assert com_piso_zero["faixa"] == "2a"
+    assert com_piso_zero["p_afirmativo"] == 0.03
 
 
 def test_nenhum_composto_da_fixture_esta_no_controle_de_desenho():

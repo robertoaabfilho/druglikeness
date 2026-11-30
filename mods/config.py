@@ -5,7 +5,7 @@ config.py - o parametro de cada etapa, num lugar so.
 `json/config.json` tem uma secao por etapa, e cada chave e o nome da flag da
 CLI daquela etapa com `-` trocado por `_`. O orquestrador le este arquivo e
 monta a linha de comando; o pesquisador edita um arquivo, nao tres comandos
-com 50 flags somadas.
+com 51 flags somadas.
 
 **Nome que nao existe e ERRO.** Secao desconhecida, chave desconhecida e valor
 de tipo errado param a execucao com codigo 2, nomeando o que esta errado. E a
@@ -63,6 +63,7 @@ CHAVES: dict[str, dict[str, tuple]] = {
         "rotulos": (str,), "manifesto": (str,),
         "manifesto_etapa1": (str,),
         "limite": (int,), "lote": (int,), "minimo_treino": (int,),
+        "corte_faixa": (int, float),
         "gpu": (bool,), "sem_canal_negativo": (bool,),
     },
 }

@@ -55,7 +55,8 @@ from mods.quimica import forma_parental, inchikey_de, molecula
 from mods.portao.esquema import EscritorTSV, ler_tsv
 from mods.evidencias import pdb as mod_pdb
 from mods.ranque import dominio, esquema, negativo
-from mods.ranque.faixa import (ORIGENS_DO_USUARIO, chave, classificar,
+from mods.ranque.faixa import (CORTE_FAIXA, ORIGENS_DO_USUARIO, chave,
+                               classificar,
                                ORIGENS_DE_ENRIQUECIMENTO)
 
 SAIDA_OK = 0
@@ -88,7 +89,7 @@ VERSOES_DA_REPETICAO = ("rdkit", "torch", "pp4ckd_md5", "rotulos_md5",
 # dispositivo AVISA, como na etapa 2, onde repetir uma execucao de GPU avisa em
 # vez de prometer igualdade bit a bit.
 PARAMETROS_DA_REPETICAO = ("canal_negativo", "minimo_treino", "lote",
-                           "limite", "portao")
+                           "limite", "portao", "corte_faixa")
 # MD5 que o manifesto TEM de trazer para a repeticao poder conferir a entrada.
 ENTRADAS_HASHEADAS = ("evidencias_md5",)
 # As condicionais sao lidas dos PARAMETROS do manifesto anterior (e o que
@@ -159,6 +160,18 @@ def analisar(argv=None):
                          "lados de `p x (1 - p_negativo)` tem de vir do mesmo "
                          "modelo, senao a ordem depende de quais arquivos "
                          "estavam em disco")
+    ap.add_argument("--corte-faixa", type=float, default=CORTE_FAIXA,
+                    metavar="P",
+                    help=f"piso de probabilidade para uma previsao QUALIFICAR "
+                         f"a faixa prevista (padrao {CORTE_FAIXA}: toda "
+                         "previsao publicada qualifica). Nao filtra a saida: a "
+                         "previsao abaixo do piso continua publicada em "
+                         "p_afirmativo, com o alvo que a produziu, e so deixa "
+                         "de ORDENAR. Antes nao existia e quem decidia a faixa "
+                         "era o --corte da ETAPA 1, de outra etapa e com outro "
+                         "proposito (tamanho de arquivo). Acima de zero ele "
+                         "invalida as duas AUC medidas do projeto, que foram "
+                         "feitas com toda previsao qualificando")
     ap.add_argument("--minimo-treino", type=_inteiro_positivo,
                     default=MINIMO_TREINO, metavar="N",
                     help=f"alvo com menos de N moleculas ativas nao entra no "
@@ -360,6 +373,7 @@ def _parametros(args, canal_negativo, dispositivo) -> dict:
          "lote": args.lote,
          "limite": args.limite,
          "portao": bool(args.portao),
+         "corte_faixa": args.corte_faixa,
          "zona_dominio": bool(args.referencias_de_alvo)}
     if args.referencias_de_alvo:
         # Os limites entram no manifesto porque MUDAM a ordem da saida.
@@ -891,7 +905,8 @@ def main(argv=None) -> int:
         # literais escritos aqui -- uma segunda definicao de "faixa 3"
         # divergiria da primeira no dia em que uma delas mudasse.
         resultado = classificar([], p_negativo=None,
-                                associacao_por_alvo=associacao)
+                                associacao_por_alvo=associacao,
+                                corte_faixa=args.corte_faixa)
         _aplicar_veredito_do_portao(resultado, aprovado, motivos)
         todos.append((chave(resultado, inchikey), nome_de_entrada, inchikey,
                       resultado, aprovado, motivos, None, ""))
@@ -901,7 +916,8 @@ def main(argv=None) -> int:
         resultado = classificar(linhas, p_negativo=p_negativo,
                                 zona_por_alvo=_zonas(analises, inchikey),
                                 associacao_por_alvo=associacao,
-                                vizinho_por_alvo=analises.get(inchikey))
+                                vizinho_por_alvo=analises.get(inchikey),
+                                corte_faixa=args.corte_faixa)
         aprovado, motivos = _veredito(portao, inchikey)
         _aplicar_veredito_do_portao(resultado, aprovado, motivos)
         todos.append((chave(resultado, inchikey), nome, inchikey, resultado,

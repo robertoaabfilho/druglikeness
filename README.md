@@ -117,7 +117,7 @@ git clone https://github.com/robertoaabfilho/druglikeness.git
 cd druglikeness
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                                  # 1.088 testes, nenhum usa rede
+python -m pytest -q                                  # 1.100 testes, nenhum usa rede
 ```
 
 Depois:
@@ -436,6 +436,26 @@ Entrar na lista **não é ser ranqueado**: a etapa 3 separa procedência por
 sub-faixa, e alvo do enriquecimento só alcança `1b`, `2b` ou `3` — nunca as
 faixas do alvo que você declarou. É isso que torna seguro coletar largo.
 
+> **Consequência em aberto da publicação completa.** A sub-faixa é preferência
+> **absoluta** de procedência, não comparação de valor. Com previsão publicada
+> para todo par e `--corte-faixa 0`, todo composto tem previsão num alvo seu,
+> logo cai em `2a`, e `2b` fica inalcançável. Um composto com `0,0001` no alvo
+> que você pediu e `0,95` num alvo da doença é ordenado pelo `0,0001`.
+> Resolver isso pede ordenação em camadas em vez de sub-faixa rígida, e é
+> decisão de desenho ainda não tomada.
+
+**A previsão é publicada para todo par ligante × alvo**, sem corte. O `corte`
+existe e é só o que diz ser — um limite de **tamanho de arquivo** —, e o padrão
+é `0`. Ele já foi `0,1`, e naquele regime decidia coisa que não é dele: a
+etapa 3 usava a *existência* da linha prevista como critério de sub-faixa, logo
+um filtro de tamanho escolhia a faixa de todo composto; e `p_afirmativo` saía
+vazia para quem ficasse abaixo, sem distinguir `0,09` de `0,0001`. Quem
+qualifica a faixa agora é `--corte-faixa`, declarado na etapa 3.
+
+Escala, para quem for rodar a base inteira: **107.123 ligantes × ~272 alvos ≈
+29,1 milhões de linhas** em `evidencias.tsv`. Quem precisar de limite declara
+`corte` no `config.json`.
+
 **O cache de rede** fica em `json/cache_rede/<versão>/`, uma subpasta por
 versão dos serviços (Open Targets + ChEMBL + Reactome), com uma resposta por
 arquivo, gravada na hora. Versão de serviço indeterminada **para** a execução:
@@ -507,6 +527,18 @@ alvo, valor** — sem nenhuma constante arbitrada:
 Nunca soma: somar evidências de alvos diferentes somaria grandezas que não se
 somam, e premiaria o composto promíscuo. Entre alvos é sempre o **máximo** —
 o melhor alvo manda.
+
+**O que qualifica uma previsão para a faixa é `--corte-faixa`, da etapa 3**, e
+o padrão é `0`: toda previsão publicada qualifica. Não confundir com o `corte`
+da etapa 1, que é tamanho de arquivo — a faixa não depende mais de quais linhas
+a etapa anterior resolveu escrever, e é essa separação que torna as faixas
+reprodutíveis. Acima de zero, a previsão abaixo do piso **continua publicada**
+em `p_afirmativo`, com o alvo que a produziu, e só deixa de ordenar.
+
+Não use `0,1` por reflexo: as duas AUC medidas deste projeto saem de
+`classificar` sobre o controle de 12, onde a melhor previsão da pregabalina
+entre os 9 alvos pedidos é `0,0217`. Com piso `0,1` ela cai na faixa 3, fica
+sem `valor`, e a AUC sai `nan`.
 
 **Dentro de um alvo, a agregação depende do tipo dele**, e `medida_agregacao`
 diz qual regra valeu:
@@ -963,7 +995,7 @@ há processo filho nenhum e a questão não existe.
 ## Testes
 
 ```bash
-python -m pytest -q      # 1.088 testes
+python -m pytest -q      # 1.100 testes
 ```
 
 Nenhum usa rede — a fixture `sem_rede` bloqueia socket de internet e falha o
@@ -1008,9 +1040,16 @@ a conta com a biblioteca padrão.
   - **O diagnóstico, que importa mais que o número:** a mediana de
     `p_afirmativo` naquele conjunto é 0,0012 (`trata`) e 0,0016 (`causa`) —
     produtos naturais não atingem os alvos das drogas de referência
-    sintéticas, então não havia sinal para ordenar e 0,48 mede ruído. Com o
-    corte padrão, só **19 dos 222** recebem evidência, e os outros 203 vão para
-    `nao_ranqueados.tsv` como faixa 3 — a resposta **certa**.
+    sintéticas, então não havia sinal para ordenar e 0,48 mede ruído. No regime
+    de corte `0,1` daquela medição, só **19 dos 222** recebiam evidência e os
+    outros 203 iam para `nao_ranqueados.tsv` como faixa 3.
+  - **O que mudou, e o que isso cobra:** com publicação completa e
+    `--corte-faixa 0`, os 203 passam a ser ranqueados — por valores de
+    magnitude `0,001`, que é ruído. A informação está publicada, que é o que se
+    pediu, mas **a ordem entre eles não significa nada**, e quem diz isso na
+    própria linha é `zona_dominio` (`fora` → AUROC `0,4987`, azar exato) e
+    `previsto_auroc_da_zona`. Quem quiser o comportamento antigo declara
+    `--corte-faixa 0.1`.
   - **O que generalizou:** o **QED fica em 0,384, abaixo do azar**, ordenando
     os causadores à frente em dados independentes. É a premissa que motivou
     ranquear por faixa de evidência em vez de por semelhança química.

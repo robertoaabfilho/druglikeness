@@ -10,10 +10,11 @@
     "checkpoint": "modelo/ecfp4_fold_4.pt",
     "rotulos": "modelo/target_labels.tsv",
     "cache": "json/cache_rede",
-    "corte": 0.1,
+    "corte": 0,
     "corte_associacao": 0.4,
     "teto_via": 150,
-    "efo": []
+    "efo": [],
+    "_nota_corte": "0 e publicar TUDO: uma linha prevista por par ligante x alvo. O corte era 0,1 e o proposito dele e tamanho de arquivo, mas nesse regime ele decidia a faixa de todo composto -- a etapa 3 usava a EXISTENCIA da linha como critério -- e deixava p_afirmativo vazia sem distinguir 0,09 de 0,0001. Quem qualifica a faixa agora e corte_faixa, da etapa 3. ESCALA: 107.123 ligantes x ~272 alvos sao ~29,1 milhoes de linhas em evidencias.tsv. Quem precisar de limite de tamanho o declara aqui."
   },
   "portao": {
     "ligantes": "input/gbs/ligantes.tsv",
@@ -34,6 +35,8 @@
     "rotulos": "modelo/target_labels.tsv",
     "manifesto_etapa1": "tsv/gbs/etapa1/manifesto.json",
     "gpu": false,
-    "minimo_treino": 50
+    "minimo_treino": 50,
+    "corte_faixa": 0,
+    "_nota_corte_faixa": "0 e toda previsao publicada qualificar a faixa. Acima de zero, a previsao abaixo do piso continua PUBLICADA em p_afirmativo e so deixa de ordenar. Nao usar 0,1 por reflexo: as duas AUC medidas do projeto (0,750 e 0,806) saem de classificar sobre o controle de 12, onde a melhor previsao da pregabalina entre os 9 alvos pedidos e 0,0217 -- com piso 0,1 ela cai na faixa 3 e a AUC sai nan."
   }
 }

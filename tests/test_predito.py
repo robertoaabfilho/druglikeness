@@ -210,3 +210,36 @@ def test_a_previsao_roda_na_cpu_e_nao_na_gpu_quando_ha_uma(modelo_falso,
         [{"alvo_chembl_id": "CHEMBL100", "origem_alvo": "usuario"}],
         checkpoint=modelo_falso, rotulos=rotulos_falsos, corte=0.0))
     assert vistos["dispositivo"] == "cpu"
+
+
+# ===========================================================================
+# O corte de publicacao: zero por padrao
+# ===========================================================================
+def test_o_corte_de_publicacao_padrao_e_zero():
+    """A etapa 1 publica a previsao de TODO par ligante x alvo.
+
+    O corte era 0,1 e o proposito dele e tamanho de arquivo -- mas ele estava
+    decidindo coisa que nao e dele: a faixa da etapa 3 usava a EXISTENCIA da
+    linha como critério, entao o corte de publicacao escolhia a faixa de todo
+    composto. E a coluna `p_afirmativo` saia vazia para quem ficava abaixo
+    dele, o que nao distingue 0,09 de 0,0001 -- medido no painel de GBS, onde a
+    vancomicina saiu sem previsao nenhuma publicada.
+
+    Quem decide a faixa agora e `faixa.CORTE_FAIXA`, declarado na etapa que a
+    usa. Aqui o padrao passa a ser publicar tudo.
+    """
+    import inspect
+    from mods.evidencias import predito
+    assert inspect.signature(
+        predito.linhas_preditas).parameters["corte"].default == 0.0
+
+
+def test_sem_passar_corte_sai_a_matriz_densa(modelo_falso, rotulos_falsos):
+    """A consequencia do padrao: uma linha por par, sem omissao. Chamar sem
+    `corte` tem de dar o mesmo que chamar com 0,0."""
+    padrao = list(linhas_preditas(LIGANTES, ALVOS, checkpoint=modelo_falso,
+                                  rotulos=rotulos_falsos))
+    assert len(padrao) == len(LIGANTES) * len(ALVOS)
+    explicito = list(linhas_preditas(LIGANTES, ALVOS, checkpoint=modelo_falso,
+                                     rotulos=rotulos_falsos, corte=0.0))
+    assert [l["valor"] for l in padrao] == [l["valor"] for l in explicito]

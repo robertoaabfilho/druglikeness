@@ -152,8 +152,14 @@ def _argumentos(argv):
     ap.add_argument("--cache", metavar="DIR",
                     help="raiz do cache de rede (padrao: cache_rede/ ao lado da saida; em "
                          "repeticao, a do manifesto). Subpasta por versao dos servicos")
-    ap.add_argument("--corte", type=float, default=0.1,
-                    help="corte de probabilidade do modelo (padrao 0.1)")
+    ap.add_argument("--corte", type=float, default=0.0,
+                    help="piso de probabilidade para a previsao ser PUBLICADA "
+                         "(padrao 0.0: publica a previsao de todo par ligante "
+                         "x alvo). E um limite de TAMANHO de arquivo, nada "
+                         "mais: quem qualifica a faixa e o --corte-faixa da "
+                         "etapa 3. Era 0.1, e nesse regime decidia a faixa de "
+                         "todo composto e deixava p_afirmativo vazia sem "
+                         "distinguir 0,09 de 0,0001")
     ap.add_argument("--limite", type=_inteiro_positivo, help="usar so os N primeiros ligantes")
     ap.add_argument("--checkpoint", help="pesos .pt do PP4CKD; liga a evidencia prevista (use junto com --rotulos)")
     ap.add_argument("--rotulos", help="target_labels.tsv do PP4CKD (use junto com --checkpoint; um nao funciona sem o outro)")
