@@ -117,7 +117,7 @@ git clone https://github.com/robertoaabfilho/druglikeness.git
 cd druglikeness
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                                  # 1.057 testes, nenhum usa rede
+python -m pytest -q                                  # 1.059 testes, nenhum usa rede
 ```
 
 Depois:
@@ -928,7 +928,7 @@ há processo filho nenhum e a questão não existe.
 ## Testes
 
 ```bash
-python -m pytest -q      # 1.057 testes
+python -m pytest -q      # 1.059 testes
 ```
 
 Nenhum usa rede — a fixture `sem_rede` bloqueia socket de internet e falha o

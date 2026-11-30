@@ -201,3 +201,26 @@ def test_o_readme_distingue_o_teto_de_taxa_do_teto_de_COBERTURA():
     i = README.lower().index("cobertura")
     trecho = README[max(0, i - 600):i + 900].lower()
     assert "indeterminado" in trecho
+
+
+def test_o_readme_diz_o_numero_certo_de_testes():
+    """O README cita quantos testes a suite tem, em dois lugares. Um numero
+    desatualizado faz quem clona achar que o clone veio incompleto -- e foi
+    exatamente o que aconteceu: ele dizia 810 por varias tarefas seguidas.
+
+    A contagem sai da coleta do proprio pytest, nao de uma constante: contar a
+    mao e o que produz o numero velho."""
+    import subprocess
+    import sys
+
+    from mods import caminhos
+    saida = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q"],
+        cwd=caminhos.RAIZ, capture_output=True, text=True, timeout=600)
+    linha = [l for l in saida.stdout.splitlines() if "test" in l and "/" in l]
+    total = len(linha)
+    assert total > 500, saida.stdout[-500:]
+    # O README escreve o milhar com ponto (1.058), como o resto do documento.
+    escrito = f"{total:,}".replace(",", ".")
+    assert f"{escrito} testes" in README, (
+        f"a suite tem {total} testes e o README nao diz '{escrito} testes'")
