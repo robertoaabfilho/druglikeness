@@ -631,3 +631,29 @@ def test_execucao_com_rede_nao_culpa_a_rede_por_erro_de_codigo(tmp_path, capsys)
     assert "chembl_mod" not in erro, erro
     assert codigo == SAIDA_PARCIAL
     assert saida.exists()
+
+
+def test_a_etapa_1_imprime_a_sensibilidade_do_corte_de_associacao(capsys):
+    """A tabela que o relatorio produz tem de CHEGAR ao pesquisador. Guardada
+    so no manifesto, ela nao evita o erro que motivou tudo isto: rodar uma
+    doenca inteira num corte que lhe da UM alvo sem bolsao, e nao notar."""
+    from mods.coletar_evidencias import imprimir_sensibilidade
+    from mods.evidencias.enriquecimento import CORTE_ASSOCIACAO
+
+    imprimir_sensibilidade({"0.5": 1, "0.4": 1, "0.3": 3, "0.2": 5,
+                            "0.1": 7, "0.05": 8}, CORTE_ASSOCIACAO)
+    saida = capsys.readouterr().err
+    assert "sensibilidade" in saida.lower()
+    for corte in ("0.5", "0.4", "0.1"):
+        assert corte in saida, corte
+    # O corte EM USO fica marcado: a tabela sem ele nao diz onde voce esta.
+    assert "em uso" in saida.lower() or "<--" in saida
+
+
+def test_sem_sensibilidade_nada_e_impresso(capsys):
+    """Execucao sem sintoma nao tem o que relatar, e uma tabela de zeros
+    afirmaria que nenhum alvo se associa a doenca."""
+    from mods.coletar_evidencias import imprimir_sensibilidade
+    imprimir_sensibilidade({}, 0.1)
+    imprimir_sensibilidade(None, 0.1)
+    assert capsys.readouterr().err == ""

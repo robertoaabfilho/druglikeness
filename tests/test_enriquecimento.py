@@ -573,3 +573,108 @@ def test_alvo_do_open_targets_fora_do_modelo_tambem_diz_que_nao_recebe_previsao(
         rotulos=[], obter_json_chembl=obter)
     assert saida and saida[0]["no_modelo"] is False
     assert "prevista" in saida[0]["observacao"], saida[0]["observacao"]
+
+
+# ===========================================================================
+# O corte de associacao: 0,1 declarado, e a sensibilidade relatada
+# ===========================================================================
+# 0,4 foi calibrado em dor neuropatica, onde dava 44 alvos. Em Guillain-Barre
+# (MONDO_0016218) ele da UM: PMP22, escore 0,5995 -- e PMP22 nao esta no
+# modelo e e proteina estrutural de mielina, sem bolsao. O segundo e FCGRT com
+# 0,3453. Em 0,1 entram ~13, e quatro deles passam nos tres testes que
+# importam (estao no modelo, tem treino, e sao alvo reconhecido): PDE4D,
+# NR3C1, TNF e C5.
+#
+# O numero e DECLARADO. Nao foi escolhido por AUC: a AUC de 0,6146 contra
+# 0,5145 que eu havia usado como argumento foi medida num conjunto onde a
+# mediana de `p_afirmativo` e 0,0012 contra 0,0016 e a AUC geral deu 0,484 --
+# nao havia sinal para ordenar, e uma AUC medida sem sinal nao arbitra
+# parametro.
+def test_o_corte_de_associacao_declarado_e_0_1():
+    from mods import coletar_evidencias
+    args = coletar_evidencias._argumentos(
+        ["--ligantes", "x", "--alvos", "y", "--sintomas", "z", "--saida", "w"])
+    assert args.corte_associacao == 0.1
+
+
+def test_o_config_versionado_nao_declara_o_corte_de_associacao():
+    """Ele deixa de ser botao: o valor mora no codigo, declarado, e nao numa
+    chave que cada execucao mexe."""
+    import json
+
+    from mods import caminhos
+    cfg = json.loads((caminhos.RAIZ / "json" / "config.json")
+                     .read_text(encoding="utf-8"))
+    assert "corte_associacao" not in cfg["etapa1"]
+
+
+def _cenario_escores(escores):
+    """Open Targets devolvendo um alvo por escore da lista."""
+    def chembl(url):
+        return {"targets": [], "page_meta": {"total_count": 0}}
+
+    def ot(url, corpo=None):
+        return {"data": {"disease": {"associatedTargets": {
+            "count": len(escores),
+            "rows": [{"score": s, "datatypeScores": [],
+                      "target": {"id": f"E{i}", "approvedSymbol": f"G{i}",
+                                 "proteinIds": [
+                                     {"id": f"P{i}",
+                                      "source": "uniprot_swissprot"}]}}
+                     for i, s in enumerate(escores)]}}}}
+
+    def reactome(url):
+        return []
+    return chembl, ot, reactome
+
+
+def test_o_relatorio_diz_quantos_alvos_cada_corte_daria():
+    """A sensibilidade sai de graca: `alvos_associados` ja e chamado com corte
+    0,0 e a lista inteira esta em maos. Sem o relatorio, o pesquisador nao tem
+    como saber que 0,4 lhe daria UM alvo nesta doenca -- e um alvo sem bolsao
+    nao se distingue de um enriquecimento que funcionou."""
+    from mods.evidencias.enriquecimento import enriquecer
+    chembl, ot, reactome = _cenario_escores(
+        [0.60, 0.35, 0.34, 0.29, 0.28, 0.11, 0.11, 0.09, 0.02])
+    rel = {}
+    enriquecer([], {"gbs": "MONDO_0016218"}, [], corte_associacao=0.1,
+               teto_via=150, obter_json_chembl=chembl,
+               obter_json_open_targets=ot, obter_json_reactome=reactome,
+               relatorio=rel)
+    s = rel["sensibilidade_do_corte"]
+    assert s["0.5"] == 1
+    assert s["0.4"] == 1
+    assert s["0.3"] == 3
+    assert s["0.2"] == 5
+    assert s["0.1"] == 7
+    assert s["0.05"] == 8
+
+
+def test_a_sensibilidade_nao_depende_do_corte_usado():
+    """Ela e um retrato da DOENCA, nao da execucao: dois cortes diferentes
+    sobre a mesma doenca tem de relatar a mesma tabela, senao ela nao serve
+    para comparar."""
+    from mods.evidencias.enriquecimento import enriquecer
+    escores = [0.60, 0.35, 0.29, 0.11, 0.02]
+    relatorios = []
+    for corte in (0.4, 0.1):
+        chembl, ot, reactome = _cenario_escores(escores)
+        rel = {}
+        enriquecer([], {"gbs": "MONDO_0016218"}, [], corte_associacao=corte,
+                   teto_via=150, obter_json_chembl=chembl,
+                   obter_json_open_targets=ot, obter_json_reactome=reactome,
+                   relatorio=rel)
+        relatorios.append(rel["sensibilidade_do_corte"])
+    assert relatorios[0] == relatorios[1]
+
+
+def test_sem_sintoma_a_sensibilidade_fica_vazia_e_nao_zerada():
+    """Sem sintoma nao ha enriquecimento e nao ha o que relatar. Zeros
+    afirmariam 'nenhum alvo se associa a esta doenca', que nao foi perguntado."""
+    from mods.evidencias.enriquecimento import enriquecer
+    chembl, ot, reactome = _cenario_escores([0.6])
+    rel = {}
+    enriquecer([], {}, [], corte_associacao=0.1, teto_via=150,
+               obter_json_chembl=chembl, obter_json_open_targets=ot,
+               obter_json_reactome=reactome, relatorio=rel)
+    assert rel.get("sensibilidade_do_corte") in (None, {})

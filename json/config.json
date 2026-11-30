@@ -13,8 +13,6 @@
     "cache": "json/cache_rede",
     "_nota_corte": "0 e publicar TUDO: uma linha prevista por par ligante x alvo. O corte era 0,1 e o proposito dele e tamanho de arquivo, mas nesse regime ele decidia a faixa de todo composto -- a etapa 3 usava a EXISTENCIA da linha como critério -- e deixava p_afirmativo vazia sem distinguir 0,09 de 0,0001. Quem qualifica a faixa agora e corte_faixa, da etapa 3. ESCALA: 107.123 ligantes x ~272 alvos sao ~29,1 milhoes de linhas em evidencias.tsv. Quem precisar de limite de tamanho o declara aqui.",
     "corte": 0,
-    "_nota_associacao": "0,4 contra 0,5 na dor neuropatica: 44 alvos em vez de 30. Os 14 a mais sao os canais de sodio dependentes de voltagem (SCN9A/Nav1.7 entre eles) e os adrenoceptores alfa-2 -- alvos reconhecidos da condicao.",
-    "corte_associacao": 0.4,
     "_nota_teto": "150 proteinas por via. Descarta 'G alpha (i) signalling events' (317) e 'Peptide ligand-binding receptors' (200), que sao hubs e nao relevancia.",
     "teto_via": 150,
     "_nota_efo": "Sintoma -> EFO nunca e escolhido em silencio: sem --efo o sintoma nao e enriquecido e a CLI pede a escolha.",

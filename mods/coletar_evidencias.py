@@ -49,7 +49,8 @@ from mods.evidencias.cache import FaltaNoCache, VersaoIndeterminada
 from mods.evidencias.entrada import (
     ORIGENS_DE_ENRIQUECIMENTO, ler_alvos, ler_ligantes, ler_sintomas)
 from mods.evidencias.esquema import EscritorEvidencias
-from mods.evidencias.enriquecimento import reactome_fora_do_modelo
+from mods.evidencias.enriquecimento import (CORTE_ASSOCIACAO,
+                                             reactome_fora_do_modelo)
 from mods.evidencias.manifesto import (
     hashes_de_entrada_ausentes, ler_manifesto, texto_do_manifesto,
     verificar_manifesto)
@@ -111,6 +112,28 @@ def _abrir_cache(args, saida: Path, anterior: dict | None):
     return cache, versoes, str(Path(raiz).resolve()), cache.diretorio.name
 
 
+def imprimir_sensibilidade(sensibilidade, corte_em_uso) -> None:
+    """A tabela "quantos alvos cada corte daria", no stderr.
+
+    Guardada so no manifesto ela nao evita o erro que a motivou: rodar uma
+    doenca inteira num corte que lhe da UM alvo sem bolsao e nao notar. O
+    corte EM USO sai marcado, porque uma tabela sem ele nao diz onde voce
+    esta.
+
+    Nao imprime nada quando nao houve enriquecimento: uma tabela de zeros
+    afirmaria "nenhum alvo se associa a esta doenca", que nao foi perguntado.
+    """
+    if not sensibilidade:
+        return
+    print("[info] sensibilidade do corte de associacao (Open Targets):",
+          file=sys.stderr)
+    for chave, n in sorted(sensibilidade.items(),
+                           key=lambda kv: float(kv[0]), reverse=True):
+        marca = "   <-- em uso" if float(chave) == float(corte_em_uso) else ""
+        print(f"[info]   escore >= {chave}: {n} alvo(s){marca}",
+              file=sys.stderr)
+
+
 def _enriquecer(args, alvos, sintomas, efos, rotulos, contagens, cache) -> list[dict]:
     """Sintoma -> EFO (so os fixados com --efo; os demais listam candidatos e
     ficam de fora) e depois Open Targets + Reactome."""
@@ -129,11 +152,14 @@ def _enriquecer(args, alvos, sintomas, efos, rotulos, contagens, cache) -> list[
     for sintoma in efos.keys() - set(sintomas):
         print(f"[aviso] --efo para {sintoma!r}, que nao esta em --sintomas: ignorado",
               file=sys.stderr)
-    return enriquecer(
+    linhas = enriquecer(
         alvos, validos, rotulos, corte_associacao=args.corte_associacao,
         teto_via=args.teto_via, obter_json_chembl=cache.obter_json,
         obter_json_open_targets=cache.obter_json,
         obter_json_reactome=cache.obter_json, relatorio=contagens)
+    imprimir_sensibilidade(contagens.get("sensibilidade_do_corte"),
+                           args.corte_associacao)
+    return linhas
 
 
 def _argumentos(argv):
@@ -171,12 +197,16 @@ def _argumentos(argv):
     ap.add_argument("--efo", action="append", default=[], metavar="SINTOMA=EFO_ID",
                     help="fixa o EFO de um sintoma (repetivel); sintoma sem --efo NAO e "
                          "enriquecido, so tem seus candidatos listados")
-    ap.add_argument("--corte-associacao", type=float, default=0.4,
-                    help="escore minimo de associacao do Open Targets (padrao 0.4, "
-                         "ajustavel; vai no manifesto). Escolhe pelo escore do proprio "
-                         "alvo, nao por acaso de via: o 'origem' nao deve depender de o "
-                         "Reactome ter alcancado o alvo. Na dor neuropatica: 30 alvos em "
-                         ">=0.5, 44 em >=0.4 (canais de sodio e adrenoceptores alfa-2)")
+    ap.add_argument("--corte-associacao", type=float,
+                    default=CORTE_ASSOCIACAO, metavar="ESCORE",
+                    help=f"escore minimo de associacao do Open Targets "
+                         f"(DECLARADO: {CORTE_ASSOCIACAO}). Nao e botao de "
+                         "ajuste -- existe para reproduzir manifesto da epoca "
+                         "em que o padrao era 0,4. Escolhe pelo escore do "
+                         "proprio alvo, nao por acaso de via: o 'origem' nao "
+                         "deve depender de o Reactome ter alcancado o alvo. O "
+                         "relatorio da etapa diz quantos alvos cada corte "
+                         "daria, para a escolha nao ser cega")
     ap.add_argument("--teto-via", type=int, default=150,
                     help="vias do Reactome com mais proteinas que isto sao ignoradas (padrao 150)")
     ap.add_argument("--sem-rede", action="store_true",

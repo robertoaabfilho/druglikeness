@@ -117,7 +117,7 @@ git clone https://github.com/robertoaabfilho/druglikeness.git
 cd druglikeness
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                                  # 1.125 testes, nenhum usa rede
+python -m pytest -q                                  # 1.142 testes, nenhum usa rede
 ```
 
 Depois:
@@ -420,8 +420,39 @@ A identidade do alvo tem três níveis, na mesma ordem em toda a árvore:
 **UniProt**, depois **ID do ChEMBL**, depois **nome + organismo**. As três
 junções da etapa 3 usam essa ordem; se divergissem, o join erraria em silêncio.
 
-Opcionalmente enriquece a lista de alvos (Open Targets com escore ≥ 0,4;
-Reactome por via, com teto de 150 proteínas). Sintoma → EFO **nunca é escolhido
+Opcionalmente enriquece a lista de alvos (Open Targets com escore **≥ 0,1**;
+Reactome por via, com teto de 150 proteínas).
+
+**O corte de associação é `0,1`, declarado e não ajustável por conveniência.**
+Ele já foi `0,4`, escolhido em dor neuropática — onde dava 44 alvos contra 30
+em `0,5`, e os 14 a mais eram canais de sódio (Nav1.7) e adrenoceptores α2,
+alvos reconhecidos da condição. Em outra doença o mesmo número não se sustenta:
+em Guillain-Barré (`MONDO_0016218`) ele deixa passar **um** alvo — PMP22, com
+`0,5995`, que não está no modelo e é proteína estrutural de mielina, sem
+bolsão. O segundo é FCGRT, `0,3453`. Em `0,1` entram ~13, e quatro passam nos
+três testes que importam — estão no modelo, têm treino e são alvo de molécula
+pequena: **PDE4D** (roflumilaste), **NR3C1** (corticoide), **TNF** e **C5**.
+
+Não foi escolhido por AUC, e isso é deliberado: a comparação `0,6146` contra
+`0,5145` que já se citou aqui foi medida num conjunto onde a mediana de
+`p_afirmativo` é `0,0012` em quem trata e `0,0016` em quem causa, e a AUC geral
+deu `0,484`. Não havia sinal para ordenar, e **AUC medida sem sinal não arbitra
+parâmetro**.
+
+Para a escolha não ser cega, a etapa imprime a **sensibilidade do corte** —
+quantos alvos cada corte daria, com o corte em uso marcado. Sai de graça: as
+associações já são buscadas inteiras, e a tabela é retrato da **doença**, não
+da execução, então não depende do corte aplicado.
+
+```
+[info] sensibilidade do corte de associacao (Open Targets):
+[info]   escore >= 0.5: 1 alvo(s)
+[info]   escore >= 0.4: 1 alvo(s)
+[info]   escore >= 0.3: 3 alvo(s)
+[info]   escore >= 0.2: 5 alvo(s)
+[info]   escore >= 0.1: 7 alvo(s)   <-- em uso
+[info]   escore >= 0.05: 8 alvo(s)
+``` Sintoma → EFO **nunca é escolhido
 em silêncio**: sem `--efo`, o sintoma não é enriquecido e a CLI pede a escolha.
 
 O alvo que o enriquecimento acrescenta e que está **fora do espaço do modelo**
@@ -1041,7 +1072,7 @@ há processo filho nenhum e a questão não existe.
 ## Testes
 
 ```bash
-python -m pytest -q      # 1.125 testes
+python -m pytest -q      # 1.142 testes
 ```
 
 Nenhum usa rede — a fixture `sem_rede` bloqueia socket de internet e falha o

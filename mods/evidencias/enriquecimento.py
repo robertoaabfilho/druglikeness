@@ -82,6 +82,34 @@ def reactome_fora_do_modelo(relatorio: dict) -> int:
     return int((relatorio.get("reactome_modelo") or {}).get("fora_do_modelo", 0))
 
 
+# Escore minimo de associacao do Open Targets. DECLARADO, nao calibrado.
+#
+# 0,4 foi escolhido em dor neuropatica, onde dava 44 alvos contra 30 em 0,5, e
+# os 14 a mais eram canais de sodio (Nav1.7) e adrenoceptores alfa-2 -- alvos
+# reconhecidos da condicao. Em outra doenca o mesmo numero nao se sustenta: em
+# Guillain-Barre (MONDO_0016218) ele deixa passar UM alvo, PMP22 com 0,5995,
+# que nao esta no modelo e e proteina estrutural de mielina, sem bolsao. O
+# segundo e FCGRT com 0,3453.
+#
+# Em 0,1 entram ~13, e quatro passam nos tres testes que importam -- estao no
+# modelo, tem treino, e sao alvo reconhecido de molecula pequena: PDE4D
+# (roflumilaste), NR3C1 (corticoide), TNF e C5 (eculizumabe).
+#
+# NAO foi escolhido por AUC. A comparacao 0,6146 contra 0,5145 que ja se citou
+# aqui foi medida num conjunto onde a mediana de `p_afirmativo` e 0,0012 em
+# quem trata e 0,0016 em quem causa, e a AUC geral deu 0,484: nao havia sinal
+# para ordenar, e AUC medida sem sinal nao arbitra parametro.
+#
+# `sensibilidade_do_corte` no relatorio diz quantos alvos cada corte daria, de
+# graca -- as associacoes ja sao buscadas inteiras. O numero nao e ajustavel
+# por conveniencia; o relatorio existe para que ele nao seja cego.
+CORTE_ASSOCIACAO = 0.1
+
+# Os cortes que o relatorio de sensibilidade mede, do mais restritivo ao mais
+# permissivo. So leitura: nenhum deles e aplicado.
+CORTES_RELATADOS = (0.5, 0.4, 0.3, 0.2, 0.1, 0.05)
+
+
 def enriquecer(alvos_usuario: list[dict], efos: dict[str, str], rotulos: list[dict],
                *, corte_associacao: float, teto_via: int,
                obter_json_chembl: Callable, obter_json_open_targets: Callable,
@@ -110,6 +138,14 @@ def enriquecer(alvos_usuario: list[dict], efos: dict[str, str], rotulos: list[di
                 raise
             problemas.append(f"Open Targets, {sintoma!r} ({efo}): {e}")
             continue
+        # Sensibilidade: quantos alvos cada corte daria. `todos` ja vem
+        # inteiro (a busca e com corte 0,0), entao isto nao custa requisicao.
+        # E retrato da DOENCA e nao da execucao -- nao depende do corte usado.
+        sensibilidade = rel.setdefault("sensibilidade_do_corte", {})
+        for corte in CORTES_RELATADOS:
+            chave = f"{corte:g}"
+            sensibilidade[chave] = sensibilidade.get(chave, 0) + sum(
+                1 for c in todos if c["score"] >= corte)
         for c in todos:
             if c["score"] >= corte_associacao:
                 candidatos.append({**c, "sintoma": sintoma})
