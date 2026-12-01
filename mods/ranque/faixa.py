@@ -378,7 +378,11 @@ _DETALHE_DA_MEDIDA = {"medida_relacao": "relacao",
                       # (ver `mods/evidencias/medido.py`), e um numero derivado
                       # ordena igual a um curado -- logo o leitor tem de poder
                       # separar os dois sem ler prosa.
-                      "medida_pchembl_origem": "pchembl_origem"}
+                      "medida_pchembl_origem": "pchembl_origem",
+                      # Varredura de painel ou ensaio dirigido: decide se o
+                      # numero merece a mesma leitura. Estava em
+                      # `evidencias.tsv` e nao chegava ao produto.
+                      "medida_triagem_hts": "triagem_hts"}
 
 # `medida_agregacao` nao sai de um CAMPO da linha: ela diz qual REGRA produziu
 # o numero publicado, e por isso e preenchida pelo agregador, nao pelo mapa.
@@ -388,6 +392,7 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
                 zona_por_alvo: dict | None = None,
                 associacao_por_alvo: dict | None = None,
                 vizinho_por_alvo: dict | None = None,
+                rastro_por_alvo: dict | None = None,
                 corte_faixa: float = CORTE_FAIXA) -> dict:
     """Faixa e valor de UM composto, a partir das linhas de evidencia dele.
 
@@ -452,12 +457,14 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
                  "alvo_medido": "", "alvo_previsto": "", "valor_previsto": "",
                  "alvo_uniprot": "", "alvo_procedencia": "",
                  "alvo_escore_associacao": "",
+                 "alvo_via_origem": "", "alvo_semente": "",
                  "alvo_medido_uniprot": "", "alvo_medido_procedencia": "",
                  "alvo_previsto_uniprot": "", "alvo_previsto_procedencia": "",
                  "veredito": VEREDITO_SEM_EVIDENCIA, "veredito_motivo": "",
                  "medida_relacao": "", "medida_relatada": "",
                  "medida_documento": "", "medida_ano": "",
                  "medida_pchembl_origem": "", "medida_agregacao": "",
+                 "medida_triagem_hts": "",
                  "medida_pchembl_min": "", "medida_pchembl_q1": "",
                  "medida_pchembl_q3": "", "medida_pchembl_max": "",
                  "medida_n_comparaveis": "",
@@ -472,10 +479,14 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
                  "previsto_auroc_da_zona": ""}
 
     faixa_medida = pchembl = None
+    linha_medida = linha_prevista = None
     for faixa in ("1a", "1b"):
         pchembl, linha, regra, valores = agregar_medidas(por_faixa[faixa])
         if pchembl is not None:
             faixa_medida = faixa
+            # Guardada para o rastro: `linha` e reaproveitada pelo bloco da
+            # previsao mais abaixo, e o rastro publicado e o do canal DECISOR.
+            linha_medida = linha
             d = dispersao(valores)
             resultado.update(
                 pchembl=pchembl, medida_agregacao=regra,
@@ -532,6 +543,7 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
 
     if escolhido is not None:
         _faixa_do_candidato, p, linha = escolhido
+        linha_prevista = linha
         # A zona NAO entra no valor: ela desempata depois, em `chave`.
         # Multiplicar o `p` por um fator de confiabilidade exigiria uma
         # constante que o dado nao calibra -- o mesmo motivo pelo qual a
@@ -573,7 +585,28 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
     # O bloco de colunas do alvo (`alvo_uniprot`, `alvo_procedencia`) descreve
     # o alvo que DECIDIU a faixa; o rastro dos dois canais fica em
     # `alvo_medido` e `alvo_previsto`, que podem ser proteinas diferentes.
+    # O rastro do ALVO acompanha o canal que DECIDIU, como `alvo_uniprot` e
+    # `alvo_procedencia`: `via_origem` e `alvo_semente` dizem por qual via do
+    # Reactome o alvo entrou e de qual semente. Sem eles, `alvo_procedencia =
+    # via` e curto demais para o peso que carrega -- MEDIDO no painel de GBS,
+    # 125 de 126 linhas decidiam por alvo de via e a tabela nao dizia por onde.
+    #
+    # Alvo DECLARADO nao tem via nem semente, e a celula vazia e a resposta
+    # certa: nao e dado faltando, e dado que nao existe.
+    def _rastro(linha) -> dict:
+        if linha is None or not rastro_por_alvo:
+            return {}
+        for chave_alvo in _chaves_do_alvo(linha):
+            achado = rastro_por_alvo.get(chave_alvo)
+            if achado:
+                return achado
+        return {}
+
     if faixa_medida is not None:
+        rastro = _rastro(linha_medida)
+        resultado.update(
+            alvo_via_origem=(rastro.get("via_origem") or ""),
+            alvo_semente=(rastro.get("alvo_semente") or ""))
         resultado.update(
             faixa=faixa_medida, valor=pchembl, alvo=resultado["alvo_medido"],
             alvo_uniprot=resultado["alvo_medido_uniprot"],
@@ -583,6 +616,10 @@ def classificar(linhas: list[dict], *, p_negativo: float | None,
             veredito_motivo=("evidencia medida em "
                              f"{resultado['alvo_medido']}"))
     elif faixa_prevista is not None:
+        rastro = _rastro(linha_prevista)
+        resultado.update(
+            alvo_via_origem=(rastro.get("via_origem") or ""),
+            alvo_semente=(rastro.get("alvo_semente") or ""))
         zona = resultado["zona_dominio"]
         veredito = _VEREDITO_PREVISTO[dominio.ordem(zona)]
         resultado.update(

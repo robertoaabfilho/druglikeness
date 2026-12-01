@@ -735,6 +735,46 @@ def _associacao_por_alvo(caminho) -> dict:
     return por_alvo
 
 
+def _rastro_por_alvo(caminho) -> dict:
+    """{chave do alvo: {"via_origem", "alvo_semente"}} de `alvos_enriquecidos.tsv`.
+
+    POR ONDE o alvo entrou. As duas colunas existiam nesse arquivo e nao
+    atravessavam para o produto: quem lia `lista.tsv` via `alvo_procedencia =
+    via` e `pchembl = 6,75` e tinha de abrir outro arquivo e casar a mao para
+    saber de qual semente e por qual via do Reactome o alvo foi alcancado.
+
+    Mesma indexacao de `_associacao_por_alvo` -- todas as chaves que a linha
+    permite, da mais especifica para a menos -- porque a linha de evidencia
+    pode trazer identidade mais especifica do que este arquivo tem, e o
+    contrario tambem.
+
+    Alvo sem via nem semente nao entra: alvo DECLARADO nao veio de via nenhuma,
+    e uma chave a menos e uma leitura a menos.
+    """
+    por_alvo: dict = {}
+    if not caminho:
+        return por_alvo
+    for linha in ler_tsv(caminho):
+        via = (linha.get("via_origem") or "").strip()
+        semente = (linha.get("alvo_semente") or "").strip()
+        if not via and not semente:
+            continue
+        achado = {"via_origem": via, "alvo_semente": semente}
+        uniprot = ((linha.get("alvo_uniprot") or linha.get("uniprot") or "")
+                   .strip())
+        if uniprot:
+            por_alvo.setdefault(("uniprot", uniprot), achado)
+        id_alvo = (linha.get("alvo_chembl_id") or "").strip()
+        if id_alvo:
+            por_alvo.setdefault(("id", id_alvo), achado)
+        nome = (linha.get("alvo") or "").strip().casefold()
+        if nome:
+            por_alvo.setdefault(
+                ("nome", nome, (linha.get("organismo") or "").strip().casefold()),
+                achado)
+    return por_alvo
+
+
 def _veredito(portao, inchikey) -> tuple[str, str]:
     if portao is None:
         return esquema.PORTAO_NAO_CONSULTADO, ""
@@ -893,6 +933,7 @@ def main(argv=None) -> int:
 
     try:
         associacao = _associacao_por_alvo(args.alvos)
+        rastro = _rastro_por_alvo(args.alvos)
         # So LEITURA de arquivo: o PDB vem do cache que `mods/coletar_pdb.py`
         # gravou, e nunca da rede. Esta etapa nao consulta servico nenhum, e e
         # isso que faz `procedencia_do_ranking` poder ser fixa.
@@ -932,6 +973,7 @@ def main(argv=None) -> int:
         # divergiria da primeira no dia em que uma delas mudasse.
         resultado = classificar([], p_negativo=None,
                                 associacao_por_alvo=associacao,
+                                rastro_por_alvo=rastro,
                                 corte_faixa=args.corte_faixa)
         _aplicar_veredito_do_portao(resultado, aprovado, motivos)
         todos.append((chave(resultado, inchikey), nome_de_entrada, inchikey,
@@ -943,6 +985,7 @@ def main(argv=None) -> int:
                                 zona_por_alvo=_zonas(analises, inchikey),
                                 associacao_por_alvo=associacao,
                                 vizinho_por_alvo=analises.get(inchikey),
+                                rastro_por_alvo=rastro,
                                 corte_faixa=args.corte_faixa)
         aprovado, motivos = _veredito(portao, inchikey)
         _aplicar_veredito_do_portao(resultado, aprovado, motivos)
@@ -1004,6 +1047,8 @@ def main(argv=None) -> int:
                     "alvo_procedencia": resultado["alvo_procedencia"],
                     "alvo_escore_associacao":
                         resultado["alvo_escore_associacao"],
+                    "alvo_via_origem": resultado["alvo_via_origem"],
+                    "alvo_semente": resultado["alvo_semente"],
                     "faixa": resultado["faixa"],
                     "valor": _texto(resultado["valor"]),
                     "alvo": resultado["alvo"],
@@ -1030,6 +1075,7 @@ def main(argv=None) -> int:
                     "medida_pchembl_origem":
                         resultado["medida_pchembl_origem"],
                     "medida_agregacao": resultado["medida_agregacao"],
+                    "medida_triagem_hts": resultado["medida_triagem_hts"],
                     "medida_pchembl_min":
                         _texto(resultado["medida_pchembl_min"]),
                     "medida_pchembl_q1": _texto(resultado["medida_pchembl_q1"]),

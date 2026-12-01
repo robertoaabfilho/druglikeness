@@ -119,7 +119,7 @@ git clone https://github.com/robertoaabfilho/druglikeness.git
 cd druglikeness
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                                  # 1.200 testes, nenhum usa rede
+python -m pytest -q                                  # 1.210 testes, nenhum usa rede
 ```
 
 Depois:
@@ -534,6 +534,22 @@ manifesto (`contagens.teto_do_modelo`; veja *Limitações conhecidas*).
 Entrar na lista **não é ser ranqueado**: a etapa 3 separa procedência por
 sub-faixa, e alvo do enriquecimento só alcança `1b`, `2b` ou `3` — nunca as
 faixas do alvo que você declarou. É isso que torna seguro coletar largo.
+
+**O produto diz por onde o alvo entrou.** `alvo_via_origem` e `alvo_semente`
+nomeiam a via do Reactome e a semente de que o alvo decisor foi alcançado, e
+`medida_triagem_hts` diz se o ensaio que decidiu foi varredura de painel ou
+ensaio dirigido. As três existiam em `alvos_enriquecidos.tsv` e
+`evidencias.tsv` e **não atravessavam para o produto** — quem lia `lista.tsv`
+via `alvo_procedencia = via` e tinha de abrir outro arquivo e casar à mão.
+
+Medido no painel de GBS como doença: **125 das 126 linhas** decidem por alvo de
+procedência `via`, e a linha da ceftazidima publicava `pchembl 6,75` no NR1I2
+(PXR) sem dizer que o alvo está a dois passos de uma semente, por qual via nem
+de qual semente. Alvo **declarado** não tem via nem semente, e a célula vazia é
+a resposta certa: não é dado faltando, é dado que não existe.
+
+Nenhuma das três valida nem invalida resultado — nenhuma coluna faz isso. O que
+elas fazem é a linha **dizer o que ela é**.
 
 > **Consequência em aberto da publicação completa.** A sub-faixa é preferência
 > **absoluta** de procedência, não comparação de valor. Com previsão publicada
@@ -973,7 +989,7 @@ bibliografia. `veredito_motivo` diz a razão literal.
 
 ---
 
-## As 51 colunas de `lista.tsv` e `ranking.tsv`
+## As 54 colunas de `lista.tsv` e `ranking.tsv`
 
 As duas tabelas têm **o mesmo cabeçalho**, porque é a mesma linha.
 
@@ -981,11 +997,11 @@ As duas tabelas têm **o mesmo cabeçalho**, porque é a mesma linha.
 |---|---|---|
 | ordem | `posicao` | a posição na chave lexicográfica |
 | ligante | `ligante`, `smiles`, `ligante_inchikey_parental` | identidade; a parental é a chave |
-| alvo que decidiu | `alvo_uniprot`, `alvo_pdb`, `alvo`, `alvo_procedencia`, `alvo_escore_associacao` | repetição do canal decisor |
+| alvo que decidiu | `alvo_uniprot`, `alvo_pdb`, `alvo`, `alvo_procedencia`, `alvo_escore_associacao`, `alvo_via_origem`, `alvo_semente` | repetição do canal decisor, e **por onde ele entrou** |
 | decisão | `faixa`, `valor` | a faixa e o número que ordenou |
 | autorização | `veredito`, `veredito_motivo` | o que a linha autoriza |
 | canal medido | `alvo_medido`, `alvo_medido_uniprot`, `alvo_medido_procedencia`, `alvo_medido_escore_associacao`, `alvo_medido_sintoma` | o alvo da medida, com seu escore de doença |
-| a medida | `pchembl`, `medida_pchembl_origem`, `medida_agregacao`, `medida_relacao`, `medida_relatada`, `medida_n_ensaios`, `medida_documento`, `medida_ano`, `medida_sem_pchembl` | o que a medida afirma |
+| a medida | `pchembl`, `medida_pchembl_origem`, `medida_agregacao`, `medida_triagem_hts`, `medida_relacao`, `medida_relatada`, `medida_n_ensaios`, `medida_documento`, `medida_ano`, `medida_sem_pchembl` | o que a medida afirma |
 | a dispersão | `medida_pchembl_min`, `medida_pchembl_q1`, `medida_pchembl_q3`, `medida_pchembl_max`, `medida_n_comparaveis` | o que a agregação esconde |
 | canal previsto | `alvo_previsto`, `alvo_previsto_uniprot`, `alvo_previsto_procedencia`, `alvo_previsto_escore_associacao`, `alvo_previsto_sintoma` | o alvo da previsão, que pode ser outro |
 | a previsão | `p_afirmativo`, `valor_previsto`, `p_negativo`, `alvo_negativo` | `p` cru, `p × (1 − p_negativo)`, e o antialvo deduzido |
@@ -1183,7 +1199,7 @@ há processo filho nenhum e a questão não existe.
 ## Testes
 
 ```bash
-python -m pytest -q      # 1.200 testes
+python -m pytest -q      # 1.210 testes
 ```
 
 Nenhum usa rede — a fixture `sem_rede` bloqueia socket de internet e falha o

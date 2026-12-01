@@ -10,12 +10,13 @@ escritor, nao do nome da coluna, por isso nenhum nome aqui comeca com ele.
 COLUNAS_RANKING = [
     "posicao", "ligante", "smiles", "ligante_inchikey_parental",
     "alvo_uniprot", "alvo_pdb", "alvo", "alvo_procedencia",
-    "alvo_escore_associacao",
+    "alvo_escore_associacao", "alvo_via_origem", "alvo_semente",
     "faixa", "valor",
     "veredito", "veredito_motivo",
     "alvo_medido", "alvo_medido_uniprot", "alvo_medido_procedencia",
     "alvo_medido_escore_associacao", "alvo_medido_sintoma",
     "pchembl", "medida_pchembl_origem", "medida_agregacao",
+    "medida_triagem_hts",
     "medida_pchembl_min", "medida_pchembl_q1", "medida_pchembl_q3",
     "medida_pchembl_max", "medida_n_comparaveis",
     "medida_relacao", "medida_relatada", "medida_n_ensaios",
@@ -123,6 +124,26 @@ COLUNAS_RANKING = [
 # nenhuma, e o bloco `medida_*` cita o ensaio de pchembl mais PROXIMO dele --
 # e e por isso que esta coluna existe, para o leitor saber que o numero e
 # agregado e nao a citacao exata.
+#
+# `alvo_via_origem` e `alvo_semente` dizem POR ONDE o alvo decisor entrou: a
+# via do Reactome e a semente de que ele foi alcancado. As duas existiam em
+# `alvos_enriquecidos.tsv` e nao atravessavam para o produto, e `alvo_procedencia
+# = via` e curto demais para o peso que carrega.
+#
+# MEDIDO no painel de GBS como doenca: 125 das 126 linhas decidiam por alvo de
+# procedencia `via`, e a linha da ceftazidima publicava `pchembl 6,75` no NR1I2
+# (PXR) sem dizer que o alvo esta a dois passos de uma semente, por qual via,
+# nem de qual semente -- quem lesse o produto tinha de abrir outro arquivo e
+# casar a mao. Alvo DECLARADO nao tem via nem semente, e a celula vazia e a
+# resposta certa: nao e dado faltando, e dado que nao existe.
+#
+# `medida_triagem_hts` separa varredura de painel de ensaio dirigido, do ensaio
+# que DECIDIU. Estava em `evidencias.tsv` e nao chegava aqui, pela mesma
+# omissao.
+#
+# Nenhuma das tres valida nem invalida resultado -- nenhuma coluna faz isso. O
+# que elas fazem e a linha DIZER o que ela e, em vez de parecer evidencia
+# dirigida.
 #
 # `medida_pchembl_min/q1/q3/max` e `medida_n_comparaveis` sao a DISPERSAO dos
 # ensaios do alvo que decidiu a faixa: o que a agregacao esconde.
