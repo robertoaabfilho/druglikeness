@@ -205,12 +205,12 @@ de doença para a busca openFDA; (2) ponderar relevância de features. Pluggáve
 
 ---
 
-## 7. Questões em aberto para o pesquisador
-1. **Papel dos `alvos moleculares` do `config`.** No desenho novo o ranking é
-   por similaridade, não por evidência de alvo. Proposta: os alvos viram
-   **fonte (C) suplementar** da referência (ativos do ChEMBL nesses alvos
-   entram como `trata` quando o openFDA devolve pouco) e/ou anotação — **não**
-   núcleo do ranqueamento. Confirmar, ou os alvos devem ter outro papel?
-2. **Validação.** Posso usar o `controle.dor_neuropatica.tsv` (trata/causa) como
-   primeiro teste do motor — medir se a similaridade direcionada separa os dois
-   por LOO. Confirma que esse é o alvo de validação inicial?
+## 7. Decisões do pesquisador (resolvidas)
+1. **Papel dos `alvos moleculares` do `config`:** **fonte suplementar** da
+   referência — ativos do ChEMBL nesses alvos entram como `trata` quando o
+   openFDA devolve pouco (fonte C, §4). Não são o núcleo do ranqueamento.
+   *(Confirmado.)*
+2. **Validação inicial:** medir por **leave-one-out** sobre
+   `exemplos/controle.dor_neuropatica.tsv` (trata/causa) se a similaridade
+   direcionada separa os dois grupos. É o primeiro caso de validação do motor.
+   *(Confirmado.)*
