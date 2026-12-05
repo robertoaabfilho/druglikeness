@@ -1,8 +1,10 @@
-# Desenho — ranqueamento por similaridade direcionada ao que já trata
+# Cotejo — ranqueamento por similaridade direcionada ao que já trata
 
+Projeto: **Cotejo** (pacote `cotejo/`). Cotejar = comparar lado a lado: o
+desconhecido é cotejado com o perfil de quem trata (e de quem causa) a condição.
 Data: 2026-12-05
 Branch: `claude/drug-prospection-pipeline-mzz4qe`
-Estado: **proposta, aguardando aprovação** (nada construído ainda)
+Estado: **aprovado** (plano de implementação a seguir; nada de código ainda)
 
 ---
 
@@ -74,7 +76,7 @@ de incerteza do `ranking.csv`.
 ## 3. Restrições
 
 - **"Não o mude":** o código existente **não é alterado**. O trabalho novo nasce
-  num pacote próprio ao lado (proposta: `prospeccao/`), e **reaproveita** os
+  num pacote próprio ao lado `cotejo/`, e **reaproveita** os
   módulos de química, propriedades e ADMET-AI **por importação**, como
   biblioteca. Guarda-teste: a suíte existente continua verde, intocada.
 - **Reprodutibilidade:** CPU por padrão (o próprio ADMET-AI não é determinístico
@@ -128,7 +130,7 @@ nunca como núcleo. (C) usa os alvos do `config` (ver §7, questão em aberto).
 Três etapas, cada uma publicando tabela + manifesto (mesma disciplina atômica
 do repo: escreve em temporário, troca junto; falha no meio não publica nada).
 
-### Etapa A — montar a referência (`prospeccao/referencia.py`)
+### Etapa A — montar a referência (`cotejo/referencia.py`)
 Entrada: `config.txt`. Saída: `referencia.csv` (+ manifesto).
 
 1. Lê doença/sintomas do `config`. Consulta o **acervo openFDA** (reaproveita
@@ -148,7 +150,7 @@ Entrada: `config.txt`. Saída: `referencia.csv` (+ manifesto).
    sinalizador alto (não aborta), e aceita **suplemento opcional** declarado no
    `config` (lista manual, estilo `controle.*.tsv`). *Minha decisão; confirmar.*
 
-### Etapa B — features (`prospeccao/caracteristicas.py`) → `admet.csv`
+### Etapa B — features (`cotejo/caracteristicas.py`) → `admet.csv`
 Entrada: `input.csv` + `referencia.csv`. Saída: `admet.csv` (+ manifesto).
 
 - Calcula, para **input e referência**, as mesmas features das etapas 2/3:
@@ -159,7 +161,7 @@ Entrada: `input.csv` + `referencia.csv`. Saída: `admet.csv` (+ manifesto).
 - Feature ausente: registrada como ausente; na etapa C é **imputada pela mediana
   da referência ou ignorada**, nunca penaliza.
 
-### Etapa C — ranqueamento direcionado (`prospeccao/ranquear.py`) → `ranking.csv`
+### Etapa C — ranqueamento direcionado (`cotejo/ranquear.py`) → `ranking.csv`
 Entrada: `admet.csv` (input + referência com features). Saída: `ranking.csv`.
 
 - Padroniza features pela distribuição da referência (robusto: mediana/MAD).
@@ -181,7 +183,7 @@ Entrada: `admet.csv` (input + referência com features). Saída: `ranking.csv`.
   sinalizada, não rebaixada.
 
 ### Orquestração
-Um `prospeccao/main.py` próprio (ou subcomando), espelhando a disciplina do
+Um `cotejo/main.py` próprio (ou subcomando), espelhando a disciplina do
 `main.py` existente (subprocesso por etapa, retomada por MD5 de entrada, pior
 código de saída), **sem importar nem alterar** o orquestrador atual.
 
